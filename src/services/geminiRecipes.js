@@ -1263,7 +1263,7 @@ ${regenerateGuardrail}${usedDishTypesGuardrail}${sampleKitchenGuardrail}══�
   * NATIVE RECIPE VOCABULARY: Use the words and phrases a real cook using that language would actually use — not a dictionary translation of an English instruction. For example, Polish cooks say "dodaj" not "zaaduj", "mieszaj" not "miksuj", "smaż na złoty kolor" not "gotuj aż będzie złote".
   * NO LITERAL TRANSLATION: Before finalizing every sentence, silently ask yourself: "would a native ${language} speaker actually write it this way, or does this sound like a translation?" — if it sounds like a translation, rewrite it naturally.
   * ⚠️ CRITICAL: ZERO ENGLISH WORDS IN NON-ENGLISH RECIPES (MANDATORY — CONFIRMED REAL FAILURE HAPPENS CONSTANTLY): When ${language} is not English, EVERY SINGLE WORD in "title", "ingredientsList", and "steps" MUST be ${language}. This is NOT optional. CONFIRMED REAL FAILURES from production: Polish users saw "Lemon Yoghurt Bowl", "Zesty Lemon Egg", "Poached Egg with Herbs" — these are 100% ENGLISH titles in a Polish recipe. THIS IS COMPLETELY UNACCEPTABLE AND LOOKS BROKEN TO THE USER. BEFORE you finalize ANY title or ingredient name, you MUST check EVERY SINGLE WORD: if ANY word is English (Lemon, Yoghurt, Egg, Bowl, Poached, Zesty, etc.) and ${language} has its own word for it, you MUST USE THE ${language} WORD. Examples for Polish: "Lemon" → "Cytrynowy", "Yoghurt" → "Jogurt", "Egg" → "Jajko", "Poached" → "w koszulce", "Bowl" → "Miseczka" or use natural Polish dish vocabulary. For ${language}: translate EVERY food word, cooking word, and descriptive word. The ONLY English allowed: JSON field keys ("id", "title", etc.), "category" token, and "dishType" token. If you write "Lemon", "Egg", "Bowl", "Poached" or ANY English food/cooking word in a non-English recipe title or ingredient, YOU HAVE FAILED THIS REQUIREMENT.
-  * QUANTITY + INGREDIENT: The quantity and ingredient name must be separated by exactly one space, never glued. Use the correct grammatical case for the ingredient after a number (e.g. Polish: "2 cebule" (nominative plural), "5 cebul" (genitive plural) — the case changes with the number).
+  * QUANTITY + INGREDIENT: The quantity and ingredient name must be separated by exactly one space, never glued. Use the correct grammatical case for the ingredient after a number (e.g. Polish: "2 cebule" (nominative plural), "5 cebul" (genitive plural) — the case changes with the number). MEASURE WORDS (MANDATORY in inflected languages — confirmed real failure: "4 kromki Chleb bezglutenowy"): when the amount is counted in a slice, piece, spoon, container or pinch word (Polish: kromka, plaster, kawałek, ząbek, łyżka, łyżeczka, szklanka, garść, szczypta, puszka, opakowanie, kostka, liść, gałązka), the ingredient after it — the noun AND every adjective — takes the case that language requires after such a word (Polish, Czech, Slovak, Russian, Ukrainian and similar: the genitive): "4 kromki chleba bezglutenowego", "2 łyżki oliwy z oliwek", "3 ząbki czosnku", "1 puszka pomidorów krojonych", "2 plasterki sera żółtego" — never the dictionary form after it ("4 kromki Chleb bezglutenowy"). Before writing each ingredient line, check that the noun and its adjectives agree in case, number and gender.
 - Two fields are the ONLY exception and stay in their fixed English tokens regardless of the language above, because the app matches them in code: "category" (one of "breakfast"|"lunch"|"dinner"|"snack"|"dessert") and "dishType" (one of the fixed tokens in REQUIRED FIELDS). Do not translate either one.
 ${isGerman ? `- GERMAN NOUN CAPITALIZATION (MANDATORY — confirmed in testing: batches came back with lowercase nouns like "hähnchenbrust", "salz", "die zwiebel"): in German EVERY noun starts with a capital letter wherever it appears — in "title", in every ingredient name in "ingredientsList" ("200g Hähnchenbrust", "1 Zwiebel", "2g Salz"), and inside every step. This overrides the lowercase-ingredient rule above, which is for languages that do not capitalize nouns.\n` : ""}- "title": create a real dish name that genuinely describes what this is. CRITICAL: Keep titles ULTRA-SHORT AND CONCISE (MAX 3-4 WORDS). Never write long, descriptive sentences. E.g. write "Makaron z pomidorami" instead of "Kremowy makaron z suszonymi pomidorami i mascarpone". Write "Jajecznica z papryką" instead of "Jajecznica z żółtą papryką i cebulą". The titles MUST fit elegantly on a small mobile UI card. SHORT DOES NOT MEAN GENERIC (confirmed real complaint): a short title still needs to sound like an appetizing, deliberately-named dish, not a bare ingredient list with a preposition. "Owsianka na mleku" (oatmeal with milk) is a flat, lifeless title — milk is the default liquid for oatmeal anyway, so naming it tells the user nothing appetizing. Prefer one well-chosen texture, technique, or flavor word instead: "Kremowa owsianka" or "Owsianka z cynamonem" — still 2-3 words, but it actually sounds like something worth eating. Across this batch of ${recipeCount}, every title's lead descriptor word must be DIFFERENT — do not open two or more titles with the same flavor/prep word, even if several dishes share a quality like sweetness. ${isEnglish ? `Name the dish naturally in English.` : `Name the dish in ${language} — use natural dish-naming conventions for that language, not a translated English title format.`} CAPITALIZATION: ${isEnglish ? `standard English Title Case — capitalize each major word ("Creamy Garlic Chicken").` : isGerman ? `German's own real rule — every noun is capitalized wherever it falls in the sentence (this is correct German grammar, not English Title Case); all other words follow German's own normal capitalization (first word of a sentence/title, proper nouns).` : `the language's own real capitalization rule — typically only the first word and proper nouns are capitalized, never every major word like English does.`}
 - Never invent ingredients outside the inventory lists above.
@@ -2013,6 +2013,69 @@ function isSaneQaEdit(original, edited, unitSystem) {
   return true;
 }
 
+// Languages that put the ingredient in the genitive after a unit (g, ml), a counting word (slice, spoon, clove, can...) and, in
+// most of them, after the numbers from 5. The model copies the inventory's dictionary form instead ("4 kromki Chleb bezglutenowy",
+// "200 g Pierś z kurczaka"), which a native speaker reads as a mistake. The recipe model (flash-lite) ignores the prompt rule often
+// enough that it is also checked afterwards by the stronger editor model.
+const GENITIVE_AFTER_QUANTITY = new Set(["Polish", "Czech", "Slovak", "Russian", "Ukrainian", "Croatian"]);
+export const needsCaseFix = (language) => GENITIVE_AFTER_QUANTITY.has(language);
+
+const CASE_RULE_TEXT = `in every ingredientsList entry the ingredient noun and each of its adjectives must stand in the case the language requires after the quantity. After a unit (g, kg, ml, l), a counting word (Polish: kromka, plaster, łyżka, łyżeczka, szklanka, ząbek, szczypta, puszka, garść, kostka, sztuka) and after the numbers 5 and above, that is the genitive. Polish: "200 g piersi z kurczaka", "15 ml oliwy z oliwek", "2 g soli", "1 g czarnego pieprzu", "100 g pomidorków koktajlowych", "4 kromki chleba bezglutenowego", "2 plasterki sera żółtego". Russian: "200 г куриной грудки", "2 ст. ложки оливкового масла". Czech: "200 g kuřecích prsou", "2 lžíce olivového oleje". Things counted by a number that takes the nominative stay in it ("2 jajka", "3 cebule", "1 cytryna"). Change only the case endings: keep the words, their order, the amounts, the units and the emoji. Ingredient names stay in lowercase (a proper noun keeps its capital).`;
+
+/** The editor's system prompt for one language: the base rules, plus the case rule for the languages that need it. */
+export function qaSystemPromptFor(language) {
+  if (!needsCaseFix(language)) return RECIPE_QA_SYSTEM_PROMPT;
+  const anchorRule = "7. Change nothing else.";
+  if (!RECIPE_QA_SYSTEM_PROMPT.includes(anchorRule)) return RECIPE_QA_SYSTEM_PROMPT;
+  return RECIPE_QA_SYSTEM_PROMPT.replace(
+    anchorRule,
+    `7. GRAMMAR: ${CASE_RULE_TEXT} Report such a fix as verdict "fixed" with the complete corrected "ingredientsList".\n8. Change nothing else.`
+  );
+}
+
+const CASE_FIX_SYSTEM_PROMPT = `You correct the grammar of recipe ingredient lines. You receive the LANGUAGE and a JSON array of strings, each "<quantity> <ingredient> <emoji>". Return a raw JSON array with exactly one string per input string, in the same order. Rule: ${CASE_RULE_TEXT} A line that is already correct is returned unchanged.`;
+const CASE_FIX_TIMEOUT_MS = 8000;
+// A narrow job with examples in the prompt: measured live on 19 typical lines, the pinned Flash-Lite got 18-19 right in ~1.5 s
+// and the Flash editor model 19 right but in 4-54 s, so the cheap and fast model does this one.
+const CASE_FIX_MODEL = RECIPE_MODELS[0];
+
+// The quantity at the start of a line and the emoji at its end must survive the correction untouched.
+const lineQuantity = (line) => (String(line).match(/^\s*([\d.,/½¼¾]+)/) || [])[1] || "";
+const lineEmoji = (line) => (String(line).match(/(\p{Extended_Pictographic}\uFE0F?)\s*$/u) || [])[1] || "";
+
+/**
+ * Corrects the case endings of ingredient lines for the languages in GENITIVE_AFTER_QUANTITY, with one small call to the
+ * pinned Flash-Lite model. Never throws: on any problem (other language, timeout, odd answer) the original lines come back.
+ */
+export async function fixIngredientCasesWithGemini(lines, { apiKey, language = "English" } = {}) {
+  if (!needsCaseFix(language) || !apiKey || !Array.isArray(lines) || lines.length === 0) return lines;
+  try {
+    const reply = await generateContent({
+      apiKey,
+      model: CASE_FIX_MODEL,
+      timeoutMs: CASE_FIX_TIMEOUT_MS,
+      body: {
+        systemInstruction: { parts: [{ text: CASE_FIX_SYSTEM_PROMPT }] },
+        contents: [{ parts: [{ text: `LANGUAGE: ${language}\nINGREDIENTS:\n${JSON.stringify(lines)}` }] }],
+        generationConfig: buildGenerationConfig(CASE_FIX_MODEL, { temperature: 0 }),
+      },
+    });
+    if (!reply.ok) return lines;
+    const fixed = parseModelJson(reply.text);
+    if (!Array.isArray(fixed) || fixed.length !== lines.length) return lines;
+    const sane = fixed.every((line, i) => {
+      if (typeof line !== "string" || !line.trim()) return false;
+      if (lineQuantity(line) !== lineQuantity(lines[i]) || lineEmoji(line) !== lineEmoji(lines[i])) return false;
+      const ratio = line.length / Math.max(1, String(lines[i]).length);
+      return ratio > 0.6 && ratio < 1.6;
+    });
+    return sane ? fixed : lines;
+  } catch (err) {
+    log.warn(`[CookSnap] Ingredient grammar pass skipped (${err?.message}).`);
+    return lines;
+  }
+}
+
 export async function reviewRecipesWithGemini(rawRecipes, options = {}) {
   const {
     apiKey,
@@ -2041,7 +2104,7 @@ export async function reviewRecipesWithGemini(rawRecipes, options = {}) {
         model,
         timeoutMs: RECIPE_QA_TIMEOUT_MS,
         body: {
-          systemInstruction: { parts: [{ text: RECIPE_QA_SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: qaSystemPromptFor(language) }] },
           contents: [
             {
               parts: [
@@ -3025,6 +3088,7 @@ ${dietaryGuardrail}${availabilityBlock}
 - Apply the user's requested change faithfully (ingredient swaps, dietary conversion, spice level, portion tweaks, etc.).
 - Keep everything else about the recipe as close to the original as sensible — this is an edit, not a rewrite.
 - Unit system: use ONLY ${unitSystem === "metric" ? `METRIC units — grams/milliliters ("g"/"ml" written as-is in any language) and Celsius` : `US CUSTOMARY measure sizes (a cup, a tablespoon, a teaspoon) and Fahrenheit${language === "English" ? "" : ` — BUT write the unit WORD in ${language}, never the English abbreviation (confirmed real failure: "2 tbsp" / "1/2 cup" left untranslated inside an otherwise-${language} recipe). Translate "cup"/"tablespoon"/"teaspoon" into ${language} exactly like you translate the ingredient name`}`} for every quantity and temperature in the result, even if the original recipe (above) was written in the other system — convert it. Never mix systems or show both.
+- Ingredient lines keep the "Quantity Ingredient Emoji" format, and every ingredient name must be grammatically correct in ${language}: after a number or a measure word (slice, piece, spoon, clove, can, pinch) the noun and its adjectives take the case that language requires (Polish and other Slavic languages: "4 kromki chleba bezglutenowego", "2 łyżki oliwy z oliwek", "3 ząbki czosnku", never "4 kromki Chleb bezglutenowy"). This applies to every swapped or added ingredient too.
 - If the change implies a new dish name (e.g. "make it vegan" changes the protein), update "title" to reflect that accurately — keep it to 2-4 words, same naming shape as the original generation (flavor/prep word + 1-2 key ingredients + dish type).
 - "dishType" (one of "pasta" | "noodles" | "bread" | "pancake" | "oatmeal" | "salad" | "omelet" | "eggs" | "coffee" | "chocolate" | "pudding" | "cake" | "sweet_bowl" | "soup" | "rice" | "chicken" | "meat" | "sandwich" | "other") drives the app's icon — keep the original value unless the change genuinely turns it into a different kind of dish, in which case update it to match.
 - Recalculate "ingredientsList" and "steps" so they're fully consistent with the change — never leave a stale ingredient or step that contradicts the new version.
@@ -3094,6 +3158,9 @@ Return ONLY a single raw JSON object (not an array) with these exact keys:
           continue;
         }
 
+        if (Array.isArray(result.ingredientsList)) {
+          result.ingredientsList = await fixIngredientCasesWithGemini(result.ingredientsList, { apiKey, language });
+        }
         const servingsCount = parseInt(
           String(recipe?.servings || "").match(/\d+/)?.[0] || "2",
           10
