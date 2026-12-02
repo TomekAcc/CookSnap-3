@@ -1,12 +1,15 @@
-"""Puts a screen (a real iPhone screenshot cleaned by clean_iphone.py, or a capture from capture.js / capture-batch.js) into a phone and
-puts the phone on a store slide template (green background + caption), 1290 x 2796.
+"""Puts a screen (a real iPhone screenshot cleaned by clean_iphone.py, or a capture from capture-batch.js) into an iPhone-shaped phone
+and puts the phone on a store slide template (green background + caption), 1290 x 2796.
 
-    python compose.py <template-slide.jpg> <screen.png> <out.jpg> [--scale 1.10] [--top 530]
+    python compose.py <template-slide.jpg> <screen.png|jpg> <out.jpg> [--screen-width 1060] [--top 455] [--shift 70]
 
-The template only supplies the background and the caption; its own (old, smaller) phone is covered. The phone is drawn here: a navy
-ring around the screen shape saved in frame-mask.png, Dynamic Island, home indicator and side buttons (generic shapes, no brand marks).
-It is --scale times the size of the original phone, and its top edge sits at y = --top (the caption ends near y = 490), so it runs off the
-bottom of the slide like a phone held in front of the page. Keep the templates in tools/templates/ (they have the old phone in them).
+The screen must have the proportions of a real iPhone 16 Pro screen (1206 x 2622); nothing is stretched. The phone is drawn here with the
+proportions of a real iPhone 16 Pro Max: a thin black bezel, a dark titanium frame with a lighter edge, a screen corner radius of 55 pt
+(on a 402 pt wide screen), the Dynamic Island (126 x 37 pt, 11 pt from the top) and the side buttons (generic shapes, no brand marks).
+The Dynamic Island and the home indicator are drawn here (an iOS screenshot has neither).
+
+The template supplies the background and the caption only. Its caption is moved up by --shift pixels to make room, and its own old
+phone (still in the template) is covered by the new one, which is checked. Keep the templates in tools/templates/.
 """
 import argparse
 import os
@@ -16,72 +19,85 @@ from scipy import ndimage as ndi
 
 ap = argparse.ArgumentParser()
 ap.add_argument('template'); ap.add_argument('screen'); ap.add_argument('out')
-ap.add_argument('--scale', type=float, default=1.10)
-ap.add_argument('--top', type=float, default=530)
+ap.add_argument('--screen-width', type=float, default=1060)   # width of the screen on the slide, in slide pixels
+ap.add_argument('--top', type=float, default=455)             # y of the phone's top edge
+ap.add_argument('--shift', type=int, default=70)              # how far the template's caption moves up
 args = ap.parse_args()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAVY = (15, 23, 42)
-FRAME = 19                                       # ring thickness in slide pixels of the ORIGINAL phone
-SS = 2                                           # supersampling for smooth edges
+SS = 3                                                         # supersampling for smooth edges
 tpl = Image.open(args.template).convert('RGB')
 W, H = tpl.size
-inner0 = np.asarray(Image.open(os.path.join(HERE, 'frame-mask.png')).convert('L')) > 127   # the screen shape of the ORIGINAL phone
-assert inner0.shape == (H, W), 'frame-mask.png does not match the template size'
-ys, xs = np.where(inner0)
-x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-S = args.scale
-ax = (x0 + x1) / 2.0                             # the phone is scaled about its horizontal centre and its top edge
-ay = y0 - FRAME
-X = lambda x: ax + (x - ax) * S
-Y = lambda y: args.top + (y - ay) * S
 
-# --- the screen shape and the ring, at SS x resolution, then reduced (soft edges)
-m_img = Image.fromarray((inner0 * 255).astype(np.uint8), 'L').resize((W * SS, H * SS), Image.NEAREST)
-a_ = 1.0 / S
-coeffs = (a_, 0, (ax - ax * a_) * SS * 0 + (ax * SS - ax * SS * a_), 0, a_, (ay * SS - args.top * SS * a_))
-inner = np.asarray(m_img.transform((W * SS, H * SS), Image.AFFINE, coeffs, resample=Image.BICUBIC)) > 127
-dist = ndi.distance_transform_edt(~inner)
-ring_a = np.clip(FRAME * S * SS + 0.5 - dist, 0, 1)
-ring_a[inner] = 1.0                              # solid under the screen too (the screen is pasted over it)
-to1x = lambda arr: Image.fromarray((arr * 255).astype(np.uint8), 'L').resize((W, H), Image.LANCZOS)
-ring_alpha = to1x(ring_a)
-inner_alpha = to1x(inner.astype(float))
+# --- the template: caption moved up; the old phone's mask moves with it
+if args.shift:
+    shifted = tpl.copy()
+    shifted.paste(tpl.crop((0, args.shift, W, H)), (0, 0))
+    tpl = shifted
+old_inner = np.asarray(Image.open(os.path.join(HERE, 'frame-mask.png')).convert('L')) > 127
+assert old_inner.shape == (H, W), 'frame-mask.png does not match the template size'
+old_inner = np.roll(old_inner, -args.shift, axis=0)
+old_inner[H - args.shift:] = False
 
-# --- screen content, scaled to the screen width and pinned to its top
-x0n, x1n = X(x0), X(x1)
-y0n, y1n = Y(y0), Y(y1)
-wn = int(round(x1n - x0n))
-cap = Image.open(args.screen).convert('RGB')
-cap = cap.resize((wn, int(round(cap.height * wn / cap.width))), Image.LANCZOS)
+# --- geometry of the new phone (all in slide pixels)
+Ws = args.screen_width
+ppt = Ws / 402.0                                               # slide pixels per phone point
+Hs = Ws * 2622 / 1206.0                                        # screen height at the real screen proportions
+BEZEL, FRAME = 7.5 * ppt, 3.2 * ppt                            # black bezel and titanium frame, measured on a real iPhone 16 Pro Max
+R = 55 * ppt                                                   # screen corner radius
+x0 = (W - Ws) / 2.0
+y0 = args.top + BEZEL + FRAME
+x1, y1 = x0 + Ws, y0 + Hs
+
+screen = Image.open(args.screen).convert('RGB')
+ratio = screen.height / screen.width
+assert abs(ratio / (2622 / 1206.0) - 1) < 0.02, f'screen is {screen.width} x {screen.height}; it must have the proportions of 1206 x 2622'
+screen = screen.resize((int(round(Ws)), int(round(Hs))), Image.LANCZOS)
+
+big = lambda v: v * SS
+def rrect(draw, box, radius, fill):
+    draw.rounded_rectangle([big(v) for v in box], radius=big(radius), fill=fill)
+
+# --- body at supersampled resolution: frame (with a lighter outer edge), bezel, then the screen's mask
+body = Image.new('RGBA', (W * SS, H * SS), (0, 0, 0, 0))
+d = ImageDraw.Draw(body)
+ox0, oy0, ox1, oy1 = x0 - BEZEL - FRAME, y0 - BEZEL - FRAME, x1 + BEZEL + FRAME, y1 + BEZEL + FRAME
+EDGE = 1.6 * ppt                                               # the bright rim of the titanium frame
+rrect(d, (ox0, oy0, ox1, oy1), R + BEZEL + FRAME, (104, 106, 112, 255))
+rrect(d, (ox0 + EDGE, oy0 + EDGE, ox1 - EDGE, oy1 - EDGE), R + BEZEL + FRAME - EDGE, (40, 42, 46, 255))
+rrect(d, (x0 - BEZEL, y0 - BEZEL, x1 + BEZEL, y1 + BEZEL), R + BEZEL, (0, 0, 0, 255))
+# side buttons: left = action button, volume up, volume down; right = power (they sit behind the frame's outer edge)
+def button(left, ya, yb):
+    bx = ox0 - 3.2 * ppt if left else ox1 - 0.4 * ppt
+    rrect(d, (bx, oy0 + ya * (oy1 - oy0), bx + 3.6 * ppt, oy0 + yb * (oy1 - oy0)), 1.6 * ppt, (62, 64, 69, 255))
+button(True, 0.115, 0.145); button(True, 0.175, 0.235); button(True, 0.255, 0.315); button(False, 0.205, 0.300)
+# redraw the frame over the buttons' inner ends so they look attached
+rrect(d, (ox0, oy0, ox1, oy1), R + BEZEL + FRAME, (104, 106, 112, 255))
+rrect(d, (ox0 + EDGE, oy0 + EDGE, ox1 - EDGE, oy1 - EDGE), R + BEZEL + FRAME - EDGE, (40, 42, 46, 255))
+rrect(d, (x0 - BEZEL, y0 - BEZEL, x1 + BEZEL, y1 + BEZEL), R + BEZEL, (0, 0, 0, 255))
+body = body.resize((W, H), Image.LANCZOS)
+
+mask = Image.new('L', (W * SS, H * SS), 0)
+rrect(ImageDraw.Draw(mask), (x0, y0, x1, y1), R, 255)
+mask = mask.resize((W, H), Image.LANCZOS)
+
 content = Image.new('RGB', (W, H), (245, 245, 247))
-content.paste(cap, (int(round(x0n)), int(round(y0n))))
+content.paste(screen, (int(round(x0)), int(round(y0))))
+phone = body.copy()
+phone.paste(content.convert('RGBA'), (0, 0), mask)
 
-phone = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-phone.paste(Image.new('RGBA', (W, H), NAVY + (255,)), (0, 0), ring_alpha)
-phone.paste(content.convert('RGBA'), (0, 0), inner_alpha)
-
-# --- Dynamic Island, home indicator, side buttons
-ov = Image.new('RGBA', (W * 3, H * 3), (0, 0, 0, 0))
-d = ImageDraw.Draw(ov)
-ppt = (x1n - x0n) / 430.0                        # slide pixels per phone point
-cx = (x0n + x1n) / 2
-box = lambda a, b, c, e, r, fill: d.rounded_rectangle((a * 3, b * 3, c * 3, e * 3), radius=r * 3, fill=fill)
-box(cx - 63 * ppt, y0n + 11 * ppt, cx + 63 * ppt, y0n + 48 * ppt, 18.5 * ppt, (0, 0, 0, 255))        # Dynamic Island 126 x 37 pt
-box(cx - 67 * ppt, y1n - 13 * ppt, cx + 67 * ppt, y1n - 8 * ppt, 2.5 * ppt, NAVY + (235,))           # home indicator 134 x 5 pt
-xl, xr = x0n - FRAME * S, x1n + FRAME * S                                                            # outer edge of the ring
-for a, b in ((1000, 1090), (1180, 1340), (1385, 1545)):                                              # action, volume up, volume down
-    box(xl - 10 * S, Y(a), xl + 4 * S, Y(b), 5 * S, NAVY + (255,))
-box(xr - 4 * S, Y(1250), xr + 10 * S, Y(1470), 5 * S, NAVY + (255,))                                 # power
-ov = ov.resize((W, H), Image.LANCZOS)
-phone = Image.alpha_composite(phone, ov)
+# --- Dynamic Island and home indicator (iOS screenshots contain neither)
+ov = Image.new('RGBA', (W * SS, H * SS), (0, 0, 0, 0))
+cx = (x0 + x1) / 2
+rrect(ImageDraw.Draw(ov), (cx - 63 * ppt, y0 + 11 * ppt, cx + 63 * ppt, y0 + 48 * ppt), 18.5 * ppt, (0, 0, 0, 255))
+rrect(ImageDraw.Draw(ov), (cx - 67 * ppt, y1 - 13 * ppt, cx + 67 * ppt, y1 - 8 * ppt), 2.5 * ppt, (0, 0, 0, 235))
+phone = Image.alpha_composite(phone, ov.resize((W, H), Image.LANCZOS))
 
 # --- the old phone in the template must be completely covered
-old = ndi.binary_dilation(inner0, iterations=FRAME + 12)
 covered = np.asarray(phone)[:, :, 3] > 200
-left = old & ~covered
-assert left.sum() == 0, f'{left.sum()} pixels of the template phone are not covered; lower --top or raise --scale'
+left = ndi.binary_dilation(old_inner, iterations=40) & ~covered
+assert left.sum() == 0, f'{left.sum()} pixels of the template phone are not covered; make the phone wider or move it up'
 
 out = Image.alpha_composite(tpl.convert('RGBA'), phone).convert('RGB')
 out.save(args.out, quality=93, subsampling=0)
-print('phone', round(x0n), round(y0n), round(x1n), round(y1n), 'scale', S, 'top', args.top, '->', args.out)
+print('phone x', round(ox0), round(ox1), 'y', round(oy0), round(oy1), 'screen', round(Ws), 'x', round(Hs), '->', args.out)

@@ -1,9 +1,8 @@
 """Prepares a REAL iPhone screenshot (1206 x 2622, iPhone 16 Pro) for compose.py.
 
  1. Replaces the live status bar (real time, battery, mute bell) with a clean one: 9:41, full signal, Wi-Fi, full battery.
- 2. The store phone frame is a little shorter than a real iPhone 16 Pro screen (aspect 2.03 vs 2.17). Flat, empty rows are
-    removed from the top (status bar zone) and the bottom (below the tab bar labels), and the rest is squashed by ~1-2 %,
-    so the whole screen, including the tab bar, fits the frame without being cut off or visibly distorted.
+ 2. Nothing else changes: the screen keeps its full 1206 x 2622 size and proportions (the phone drawn by compose.py has the same
+    proportions as a real iPhone), including the real home indicator at the bottom.
 
     python clean_iphone.py <screenshot.png> <out.png> [top-rows]
 """
@@ -51,14 +50,5 @@ im = im.convert('RGBA')
 im.alpha_composite(bar, (0, 0))
 im = im.convert('RGB')
 
-# ---- fit the frame's proportions ----
-TARGET = round(W * 2619 / 1290)     # 2448 rows at this width
-HEAD = 130                         # keep the status bar rows; the flat rows after them (up to TOP_ZONE) can go
-cut_top, cut_bottom = TOP_ZONE - HEAD, 76
-body = im.crop((0, TOP_ZONE, W, H - cut_bottom))
-parts = Image.new('RGB', (W, HEAD + body.height))
-parts.paste(im.crop((0, 0, W, HEAD)), (0, 0))
-parts.paste(body, (0, HEAD))
-parts = parts.resize((W, TARGET), Image.LANCZOS)   # only a ~1 % squash is left
-parts.save(out)
-print(src, '->', out, parts.size)
+im.save(out)
+print(src, '->', out, im.size)

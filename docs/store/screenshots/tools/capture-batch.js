@@ -21,7 +21,8 @@ const photo = photoArg || path.resolve(__dirname, '../source/ai-fridge-argolink.
 fs.mkdirSync(outDir, { recursive: true });
 
 const K = JSON.parse(require('child_process').execFileSync('node', ['--input-type=module', '-e', `import('${path.resolve(__dirname, '../../../../src/i18n/translations/' + lang + '.js')}').then(m=>process.stdout.write(JSON.stringify(m.default)))`], { maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] }).toString());
-const STATUS_BAR = fs.readFileSync(path.join(__dirname, 'capture.js'), 'utf8').match(/const STATUS_BAR = `([\s\S]*?)`;/)[1];
+// the status bar of capture.js, resized from its 430 x 54 pt box to the 402 x 62 pt of an iPhone 16 Pro
+const STATUS_BAR = fs.readFileSync(path.join(__dirname, 'capture.js'), 'utf8').match(/const STATUS_BAR = `([\s\S]*?)`;/)[1].replace(/430px/g, '402px').replace(/height:54px/g, 'height:62px').replace(/padding-top:6px/g, 'padding-top:2px');
 
 // The chips visible on slide 01 (the recipes must be explainable from what the photo's list shows).
 const FRIDGE = {
@@ -40,7 +41,7 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 430, height: 873 }, deviceScaleFactor: 3, locale: lang === 'pl' ? 'pl-PL' : 'en-US', colorScheme: 'light' });
+  const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, locale: lang === 'pl' ? 'pl-PL' : 'en-US', colorScheme: 'light' });
   const page = await ctx.newPage();
   const seed = {
     'cooksnap:onboardingComplete:v1': 'true', 'cooksnap:recipeLanguage:v1': lang, 'cooksnap:unitSystem:v1': lang === 'pl' ? 'metric' : 'us',
@@ -51,7 +52,7 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
   await page.route('**/__shot/fridge', (r) => r.fulfill({ body: fs.readFileSync(photo), contentType: photo.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
   await page.addInitScript((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, seed);
   const cdp = await ctx.newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 54, bottom: 34 } }).catch(() => {});
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } }).catch(() => {});
 
   const scrollTo = (text, offset) => page.evaluate(([title, off]) => {
     const el = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent.trim() === title);
@@ -77,22 +78,60 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
     await page.evaluate((html) => { const old = document.getElementById('ios-status'); if (old) old.remove(); const d = document.createElement('div'); d.innerHTML = html; document.body.appendChild(d.firstElementChild); }, STATUS_BAR.replace('__BG__', `background:${bg};`));
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, file) });
+    // where every emoji sits (CSS px), so they can be replaced by the iPhone's own emoji (tools/patch_emoji.py)
+    const boxes = await page.evaluate(() => {
+      const out = []; const rx = /(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const n = walker.currentNode; const t = n.textContent; let m; rx.lastIndex = 0;
+        while ((m = rx.exec(t))) {
+          const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+          const b = r.getBoundingClientRect();
+          if (b.width > 0 && b.y > 0 && b.y < 874) out.push({ ch: m[0], x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(n.parentElement).fontSize) });
+        }
+      }
+      return out;
+    });
+    fs.writeFileSync(path.join(outDir, file.replace(/\.png$/, '.emoji.json')), JSON.stringify(boxes));
     await page.evaluate(() => { const old = document.getElementById('ios-status'); if (old) old.remove(); });
   };
 
   await page.goto('http://localhost:8081/', { waitUntil: 'load' });
   await page.getByText(K['nav.scanner'], { exact: true }).last().waitFor({ timeout: 240000 });
   await page.waitForTimeout(2500);
+  const readCards = () => page.evaluate(() => [...document.querySelectorAll('[role="button"]')].filter((e) => /^View recipe: /.test(e.getAttribute('aria-label') || '')).map((e) => ({
+    label: e.getAttribute('aria-label'), title: e.getAttribute('aria-label').replace('View recipe: ', ''), emoji: ((e.innerText || '').match(/\p{Extended_Pictographic}/u) || [''])[0] })));
   await page.getByText(K['scanner.generateRecipes'], { exact: true }).first().click();
   await page.getByText(K['recipeFeed.title'], { exact: true }).first().waitFor({ timeout: 180000 });
   await page.waitForTimeout(6000);
+  let cardInfo = await readCards();
+  // WANT=1: keep regenerating (the app allows 7 more per day and device) until the list is good for the store slide: the four visible cards use
+  // only icons we can show as the iPhone's own emoji, at least three different ones, and at most one egg dish in the batch
+  const ALLOWED = ['🍝', '🍚', '🍳', '🥗', '🥣', '🥪'];
+  const good = (c) => c.length >= 5 && c.slice(0, 4).every((x) => ALLOWED.includes(x.emoji)) && new Set(c.slice(0, 4).map((x) => x.emoji)).size >= 3
+    && c.filter((x) => /omelet|omlet|frittata|egg|jaj|scramble|jajecz/i.test(x.title)).length <= 1 && !c.some((x) => /strawberry milk/i.test(x.title));
+  if (process.env.WANT) {
+    for (let t = 0; t < 7 && !good(cardInfo); t += 1) {
+      console.log('try', t + 1, cardInfo.map((x) => x.emoji + x.title).join(' | '));
+      await page.getByText(K['scanner.regenerateRecipes'], { exact: true }).first().click();
+      await page.waitForTimeout(3000);
+      await page.getByText(K['scanner.generateRecipes'], { exact: true }).first().waitFor({ state: 'detached', timeout: 1000 }).catch(() => {});
+      for (let w = 0; w < 40; w += 1) {                                  // until the list differs from the last one
+        await page.waitForTimeout(2000);
+        const now = await readCards();
+        if (now.length >= 5 && now.map((x) => x.title).join() !== cardInfo.map((x) => x.title).join()) { cardInfo = now; break; }
+      }
+      await page.waitForTimeout(6000);
+      cardInfo = await readCards();
+    }
+    if (!good(cardInfo)) { console.log('no good list this session'); await browser.close(); process.exit(2); }
+  }
+  const labels = cardInfo.map((x) => x.label);
 
-  const labels = await page.evaluate(() => [...document.querySelectorAll('[aria-label^="View recipe: "]')].map((e) => e.getAttribute('aria-label').replace('View recipe: ', '')));
-  const prefix = await page.evaluate(() => { const e = document.querySelector('[aria-label*=": "][role="button"]'); return e ? e.getAttribute('aria-label').split(': ')[0] : ''; });
-  const cards = await page.evaluate(() => [...document.querySelectorAll('[role="button"]')].map((e) => e.getAttribute('aria-label') || '').filter((l) => /: /.test(l) && !/^(Remove|Add to|Dismiss)/.test(l)));
-  const titles = cards.map((l) => l.slice(l.indexOf(': ') + 2));
-  console.log('batch:', titles.join(' | '));
-  await scrollTo(K['recipeFeed.title'], 64);
+  const cards = labels;
+  const titles = cardInfo.map((x) => x.title);
+  console.log('batch:', cardInfo.map((x) => x.emoji + ' ' + x.title).join(' | '));
+  await scrollTo(K['recipeFeed.title'], 58);
   await page.waitForTimeout(600);
   await shoot('list.png', false);
 
@@ -102,7 +141,7 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
     await page.getByLabel(cards[i], { exact: true }).first().click();
     await page.waitForTimeout(2200);
     rec.text = await page.evaluate(() => document.body.innerText);
-    await scrollTo(K['recipeDetail.instructionsTitle'], 215);
+    await scrollTo(K['recipeDetail.instructionsTitle'], 148);   // the first step right under the sheet's header, so all steps fit above the button
     await page.waitForTimeout(500);
     await shoot(`steps-${i}.png`, true);
     if (DAIRY.test(rec.text.split(K['recipeDetail.instructionsTitle'])[0].slice(-1200))) {
