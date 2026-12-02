@@ -8,40 +8,38 @@ Finished drafts with captions, in English and Polish, ready to upload once the a
 | `final/google/en`, `final/google/pl` | 1080 x 2160 (2:1) | Google Play phone screenshots |
 
 Seven slides each, in this order: 01 scan, 02 recipes, 03 steps, 04 diets, 05 planner (PRO), 06 pantry, 07 Modify with AI (PRO).
-IOS 6.9" slides 01-07 (EN, PL) are all recaptured from the real app with an iOS status bar; the Google Play set (1080 x 2160) still
+iOS 6.9" slides 01-07 (EN, PL) come from real iPhone screenshots and the app's web build (see below); the Google Play set (1080 x 2160) still
 uses the older captures and needs the same treatment.
 
-How they were made: the app's real screens captured in a phone-sized browser window (the sample scan, real AI recipes
-and a real AI week plan, in each language), cropped of the empty status-bar band, put in a phone frame on the brand
-green with a caption. The Polish set shows the Polish app with Polish recipes.
-
-Known limits, to fix before submitting:
-- The iOS status bar is drawn on top (a browser has none). Captures from a real phone (TestFlight) would be more convincing.
-- The captions are drafts; a lawyer is not needed for them, but check the PRO wording once real prices exist.
-- If the app is renamed, the screens that show the "CookSnap" wordmark need recapturing.
-- The capture scripts are in `tools/` (see below).
+Known limits and how the slides are made: see the sections below.
 
 ## How the slides are made now (`tools/`)
 
-1. Start the app's web build: `EXPO_PUBLIC_GEMINI_PROXY_URL=https://cooksnap-proxy.cooksnap.workers.dev npx expo start --web --port 8081`.
-2. `NODE_PATH=<dir with playwright> node tools/capture.js <scan|recipes> <en|pl> out.png [fridge-photo]` takes the REAL screen at
-   430 x 873 pt @3x and draws the iOS status bar (9:41, signal, Wi-Fi, full battery) on top. `recipes` really taps
-   "Generate AI Recipes", so the recipes are written by the AI through the proxy (PRO state, so the badge reads
-   "7 of 8 generations left today"). `scan` shows the "just scanned" screen with the given photo and the 14 ingredients.
-   The web build's small Material toggle is drawn as the iPhone's native switch (51 x 31, white knob), because that is what the same
-   <Switch> looks like on iOS. Nothing in the app is changed or faked: the screen is put in its state by writing the app's own saved data.
-   Slides: `scan` (01), `recipes` (02, real AI), `steps` (03, real AI recipe), `diets` (04), `planner` (05, real AI week plan),
-   `pantry` (06), `modify` (07, real AI recipe, "Make it dairy-free" typed, not applied). All PRO except `scan`.
-3. `python tools/compose.py <old-slide.jpg> capture.png <new-slide.jpg>` swaps the screen inside the phone frame, draws the iPhone details (Dynamic Island, home indicator, side buttons) and keeps
-   the green background, caption and frame as they are (1290 x 2796). `tools/frame-mask.png` is the screen shape inside the frame.
+The slides are built from three things: a **screen** per slide (`source/screens/<lang>-NN-name.jpg`), a **template** per slide with the green
+background and the caption (`tools/templates/<lang>/NN-name.jpg`; they still contain an old, smaller phone, which is covered), and
+`tools/compose.py`, which draws the phone (navy ring, Dynamic Island, home indicator, side buttons) around the screen and puts it on the
+template. The phone is 10% bigger than in the first version and its top edge sits at y = 530 (just below the caption), so it runs off the bottom of
+the slide. Rebuild all 14 slides with `python tools/build_slides.py [en|pl] [--scale 1.10] [--top 530]` (needs Pillow, numpy, scipy).
+
+Where each screen comes from:
+
+| Slides | Source |
+|---|---|
+| EN 01, 04, 05, 06; PL 01-06 | Real iPhone 16 Pro screenshots in `source/iphone/` (Expo Go; PRO testing switch on for the PRO screens), run through `tools/clean_iphone.py <shot> <out> [top-rows]` (clean 9:41 status bar, proportions fitted to the frame). The Expo Go dev button (blue gear) was retouched out by hand where it showed: patches copied from a clean area of the same screen, or mirrored from the other side of a symmetric card. |
+| EN 01, PL 01 | Additionally `tools/truncate_card.py <shot> <out>`: the "Detected Ingredients" card ends after its last chip row that the floating "Generate AI Recipes" button does not touch, with the card's real bottom border and corners redrawn, so no chip is cut off by the button. |
+| EN 02, 03, 07; PL 07 | The app's web build, real AI through the proxy, run with `tools/capture-batch.js` (see below). They show one batch of recipes, so the slides tell one story: 02 the list, 03 "Tomato Pepper Salad" opened at its instructions, 07 "Creamy Chicken Pasta" after "Make it dairy-free" was really applied. PL 07 is "Wegańskie risotto z brokułami" after "Zrób bez nabiału". |
+
+`tools/capture-batch.js <en|pl> <out-dir>` starts a browser on the web build (`EXPO_PUBLIC_GEMINI_PROXY_URL=https://cooksnap-proxy.cooksnap.workers.dev npx expo
+start --web --port 8081`), seeds the app with the fridge shown on slide 01 (the chips visible there, the photo `source/ai-fridge-argolink.png`, a pantry) and
+PRO on, taps "Generate AI Recipes", and shoots the list, every recipe opened at its instructions, and every recipe with dairy after the AI really
+changed it. Run it several times and pick the best batch (the EN slides are batch no. 6 of 6: one egg dish, pasta, rice, salad, bake). Nothing in
+the app is changed or faked; a browser has no status bar, so a clean 9:41 one is drawn on top. The web build draws toggles as a Material switch, which
+`capture.js` restyles as the iPhone's; the older single-screen tool `tools/capture.js` is kept for reference (it predates the "photo must be scanned" rule
+and needs a fridge photo passed as the last argument).
 
 Source photo for slide 01: `source/ai-fridge-argolink.png` (AI-generated; keep the prompt, date and the site's terms with it).
 
-
-## Real iPhone screenshots (EN, iOS 6.9")
-
-Slides 01-07 in `final/ios-6.9/en/` are made from real iPhone 16 Pro screenshots (originals in `source/iphone/`, run in Expo Go with the
-PRO testing switch on for the PRO screens). `tools/clean_iphone.py <shot.png> <out.png> [top-rows]` swaps the live status bar for a clean
-9:41 and fits the screen to the frame's proportions; `tools/compose.py` then puts it in the slide. The Expo Go dev button (blue gear, top right)
-was retouched out by hand where it showed: patches copied from a clean area of the same screen, or mirrored from the other side of a symmetric card.
-The PL slides in `final/ios-6.9/pl/` are made the same way (originals in `source/iphone/pl-*.png`; in 02 the dev button, parked on the tab bar, was patched out from a second screenshot of the same screen).
+Known limits:
+- EN 05 (planner) is an older real screenshot whose week contains three egg dishes; recapture it on the phone if that matters.
+- The captions are drafts; check the PRO wording once real prices exist. If the app is renamed, the screens that show the "CookSnap" wordmark need recapturing.
+- The Google Play set (`final/google/`) is still in the old style.
