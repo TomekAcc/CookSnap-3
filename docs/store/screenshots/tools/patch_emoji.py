@@ -32,14 +32,14 @@ SC = W / 402.0                                   # capture px per CSS px (3)
 boxes = json.load(open(json_path))
 FS_ROW = 19.0
 
-def pick(ch, kind):
+def pick(ch, kind, fs=None):
     """The atlas entry for ch and the scale that makes it fit the target kind (card = font size 40, row = 19)."""
     e = by_char.get(ch, {})
     if kind == 'card' and 'card' in e: return e['card'][0], 1.0
     if kind == 'row':
         if 'row' in e: return e['row'][0], 1.0
         if 'chip' in e: return e['chip'][0], 1.0                    # the chip emoji are drawn at the same size as the row ones
-        if 'card' in e: return e['card'][0], FS_ROW / 40.0
+        if 'card' in e: return e['card'][0], (fs or FS_ROW) / 40.0
     if kind == 'card' and 'row' in e: return e['row'][0], 40.0 / FS_ROW
     return None, 1.0
 
@@ -55,7 +55,7 @@ for b in boxes:
     if mode == 'list' and not (kind == 'card' and b['y'] < 740): continue
     if mode == 'sheet' and kind == 'card' and b['x'] >= 40: continue
     if mode == 'sheet' and kind == 'row' and b['y'] < 190: continue       # ingredient rows scrolled up under the sheet's header are hidden
-    ent, scale = pick(b['ch'], kind)
+    ent, scale = pick(b['ch'], kind, b['fs'])
     if ent is None:
         missing.append(b['ch']); continue
     bx0, by0 = int(b['x'] * SC), int(b['y'] * SC)

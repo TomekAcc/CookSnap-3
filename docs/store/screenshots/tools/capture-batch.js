@@ -96,7 +96,44 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
     await page.evaluate(() => { const old = document.getElementById('ios-status'); if (old) old.remove(); });
   };
 
+  // PLANNER=1: only the Meal Planner sheet (Profile > Meal Planner > auto-fill the week), regenerated until the week suits the slide: 7 days planned,
+  // at least 5 different dishes, at most one egg dish, every icon one we can show as the iPhone's own emoji. Shoots planner.png (+ .emoji.json).
+  const OK_EMOJI = new Set(['🍝', '🍳', '🥗', '🍚', '🥣', '🥪', '🍗', '🥬', '🍅', '🫒', '🍋', '🌿', '🧀', '🫑', '🫘', '🟡', '🥜', '🥛', '🍞', '🌶️', '🧂', '🥚', '🥕', '🥦', '🍓', '🥒', '🧈']);
+  const EGG = /omelet|omlet|frittata|egg|jaj|scramble|jajecz/i;
+  const readWeek = () => page.evaluate(() => {
+    const lines = document.body.innerText.split('\n').map((l) => l.trim());
+    const titles = []; lines.forEach((l, i) => { if (/^\d+\s*min$/i.test(l) && /kcal/i.test(lines[i + 1] || '') && i > 0) titles.push(lines[i - 1]); });
+    return titles;
+  });
+  async function plannerRun() {
+    await page.getByText(K['nav.scanner'], { exact: true }).last().waitFor({ timeout: 240000 });
+    await page.waitForTimeout(2500);
+    await page.getByText(new RegExp('^' + K['nav.profile'].split('').join('\u200c?') + '$')).last().click();
+    await page.waitForTimeout(1500);
+    await page.getByText(K['menu.mealPlanner'], { exact: true }).first().click();
+    await page.waitForTimeout(1500);
+    await page.getByText(K['mealPlanner.autoFillWeek'], { exact: true }).first().click();
+    let week = [];
+    const TRIES = Number(process.env.PLANNER_TRIES || 6);
+    for (let t = 0; t < TRIES; t += 1) {
+      await page.getByText(K['mealPlanner.regenerateWeek'], { exact: true }).first().waitFor({ timeout: 240000 });
+      await page.waitForTimeout(4500);
+      week = await readWeek();
+      const boxes = await page.evaluate(() => { const out = []; const rx = /(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)/gu; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; let m; rx.lastIndex = 0; while ((m = rx.exec(n.textContent))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const b = r.getBoundingClientRect(); if (b.width > 0 && b.y > 190 && b.y < 874 && b.x < 120) out.push({ ch: m[0], fs: parseFloat(getComputedStyle(n.parentElement).fontSize) }); } } return out; });
+      const eggs = week.filter((x) => EGG.test(x)).length;
+      const ok = week.length >= 7 && new Set(week).size >= 6 && eggs <= Number(process.env.PLANNER_EGGS || 1) && boxes.every((b) => OK_EMOJI.has(b.ch));
+      console.log('week', t + 1, week.join(' | '), '| eggs', eggs, '| icons', boxes.map((b) => b.ch).join(''));
+      if (ok) break;
+      if (t === TRIES - 1) { console.log('no good week this session'); process.exit(2); }
+      await page.getByText(K['mealPlanner.regenerateWeek'], { exact: true }).first().click();
+      await page.waitForTimeout(3000);
+    }
+    await shoot('planner.png', true);
+    fs.writeFileSync(path.join(outDir, 'week.json'), JSON.stringify(week));
+    console.log('saved planner', outDir);
+  }
   await page.goto('http://localhost:8081/', { waitUntil: 'load' });
+  if (process.env.PLANNER) { await plannerRun(); await browser.close(); return; }
   await page.getByText(K['nav.scanner'], { exact: true }).last().waitFor({ timeout: 240000 });
   await page.waitForTimeout(2500);
   const readCards = () => page.evaluate(() => [...document.querySelectorAll('[role="button"]')].filter((e) => /^View recipe: /.test(e.getAttribute('aria-label') || '')).map((e) => ({
