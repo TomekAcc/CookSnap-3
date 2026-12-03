@@ -6,9 +6,10 @@ compatibility_date = "2025-09-01"
 # Requests one phone may make per UTC day. A recipe generation is ~3-5 Gemini calls
 # (generate + quality pass + retries), a scan 1, so 150 covers PRO's daily limits with room to spare.
 DEVICE_DAILY_LIMIT = "150"
-# Requests the whole app may make per UTC day. Keeps a stolen proxy URL from draining
-# the monthly Gemini budget; raise it as the user base grows.
-GLOBAL_DAILY_LIMIT = "2000"
+# Requests the whole app may make per UTC day. A secondary guard (the cost-unit budget below is the real ceiling):
+# it keeps a stolen proxy URL from hammering the service with tiny requests. 2,000 was far too low: one active PRO user
+# makes 10-60 requests a day, so a few dozen testers (or store screenshots) used it up and every user got "service is busy".
+GLOBAL_DAILY_LIMIT = "10000"
 
 # The real ceiling on spend: "cost units" per UTC day, where one call costs
 #   tokens in + 6 x tokens out (thinking counts as out), as reported by Google in each reply.
@@ -16,10 +17,11 @@ GLOBAL_DAILY_LIMIT = "2000"
 # 800,000 per phone = PRO's daily limits (8 generations, 10 + 10 scans, 20 changes) plus about 50% to spare.
 # Change these without releasing a new app: edit here and run `npx wrangler deploy`.
 DEVICE_DAILY_UNITS = "800000"
-# All phones together. 4,000,000 is ~90 generations a day (about $1.90, ~$57 a month at the very most). It is a
-# deliberately low launch ceiling: raise it as the user base and the paying share grow, and set a budget alert in
-# Google Cloud as the backstop.
-GLOBAL_DAILY_UNITS = "4000000"
+# All phones together. 12,000,000 is ~270 generations a day (about $5.70 a day, ~$170 a month at the very most; typical use
+# is a fraction of that, because most phones never come near their own budget). The first launch ceiling (4,000,000, ~90
+# generations a day) was used up by testing alone. Raise it as the user base and the paying share grow, and keep a budget
+# alert in Google Cloud as the backstop.
+GLOBAL_DAILY_UNITS = "12000000"
 # Set to "1" (dashboard or `wrangler deploy --var PROXY_DISABLED:1`) to switch the proxy off.
 PROXY_DISABLED = "0"
 

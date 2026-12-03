@@ -242,7 +242,7 @@ nowy budżet dzienny serwera (429), co przy okazji potwierdziło, że sufit dzia
 Free users get a one-time sample (3 fridge scans, 3 pantry scans, 3 recipe generations), counted since install
 and never refilled, instead of a daily allowance. Cost: about 5-8 cents per install, once. PRO keeps its daily
 limits (10 / 10 / 8 / 20). Prices: annual $29.99 (7-day trial), monthly $5.99 (annual is about 58% cheaper per
-month). The proxy's global daily budget starts at 4,000,000 units (about $57 a month at the very most) and is
+month). The proxy's global daily budget is 12,000,000 units (about $170 a month at the very most; it was 4,000,000 at first and testing alone used that up) and is
 raised only when the numbers justify it.
 
 What to measure after launch (iOS first): installs, share of installs that use up the sample, trial starts,
