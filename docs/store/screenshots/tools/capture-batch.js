@@ -26,7 +26,8 @@ const STATUS_BAR = fs.readFileSync(path.join(__dirname, 'capture.js'), 'utf8').m
 
 // The chips visible on slide 01 (the recipes must be explainable from what the photo's list shows).
 const FRIDGE = {
-  en: [['Eggs', '🥚'], ['Milk', '🥛'], ['Cheddar Cheese', '🧀'], ['Butter', '🧈'], ['Cherry Tomatoes', '🍅'], ['Red Bell Pepper', '🫑'], ['Yellow Bell Pepper', '🫑'], ['Spinach', '🥬'], ['Lemons', '🍋'], ['Strawberries', '🍓'], ['Carrots', '🥕'], ['Cucumber', '🥒'], ['Broccoli', '🥦'], ['Chicken Breast', '🍗']],
+  en: [['Eggs', '🥚'], ['Milk', '🥛'], ['Cheddar Cheese', '🧀'], ['Butter', '🧈'], ['Cherry Tomatoes', '🍅'], ['Red Bell Pepper', '🫑'], ['Yellow Bell Pepper', '🫑'], ['Spinach', '🥬'], ['Lemons', '🍋'], ['Strawberries', '🍓'], ['Carrots', '🥕'], ['Cucumber', '🥒'], ['Broccoli', '🥦'], ['Chicken Breast', '🍗']]
+    .concat(process.env.PLANNER ? [['Green Olives', '🫒'], ['Pesto', '🌿'], ['Apples', '🍎'], ['Lettuce', '🥬']] : []),   // the planner slide says 18 fridge items, like slide 01
   pl: [['Jajka', '🥚'], ['Mleko', '🥛'], ['Ser żółty', '🧀'], ['Jogurt', '🥣'], ['Masło', '🧈'], ['Pomidorki koktajlowe', '🍅'], ['Czerwona papryka', '🫑'], ['Żółta papryka', '🫑'], ['Szpinak', '🥬'], ['Cytryny', '🍋'], ['Truskawki', '🍓'], ['Marchew', '🥕'], ['Ogórek', '🥒'], ['Brokuł', '🥦'], ['Pierś z kurczaka', '🍗'], ['Oliwki', '🫒']],
 }[lang];
 const PANTRY = {
@@ -51,6 +52,8 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
   };
   await page.route('**/__shot/fridge', (r) => r.fulfill({ body: fs.readFileSync(photo), contentType: photo.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
   await page.addInitScript((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, seed);
+  // the app picks the meal type from the hour of the day (breakfast in the morning); the slides show dinner recipes, so fix the clock at 18:30
+  await page.clock.setFixedTime(new Date('2026-12-04T18:30:00'));
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } }).catch(() => {});
 
@@ -121,7 +124,7 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
       week = await readWeek();
       const boxes = await page.evaluate(() => { const out = []; const rx = /(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)/gu; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; let m; rx.lastIndex = 0; while ((m = rx.exec(n.textContent))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const b = r.getBoundingClientRect(); if (b.width > 0 && b.y > 190 && b.y < 874 && b.x < 120) out.push({ ch: m[0], fs: parseFloat(getComputedStyle(n.parentElement).fontSize) }); } } return out; });
       const eggs = week.filter((x) => EGG.test(x)).length;
-      const ok = week.length >= 7 && new Set(week).size >= 6 && eggs <= Number(process.env.PLANNER_EGGS || 1) && boxes.every((b) => OK_EMOJI.has(b.ch));
+      const ok = week.length >= 7 && new Set(week).size >= 6 && !week.some((x) => /pepperoni|bacon|sausage|ham\b|salami/i.test(x)) && eggs <= Number(process.env.PLANNER_EGGS || 1) && boxes.every((b) => OK_EMOJI.has(b.ch));
       console.log('week', t + 1, week.join(' | '), '| eggs', eggs, '| icons', boxes.map((b) => b.ch).join(''));
       if (ok) break;
       if (t === TRIES - 1) { console.log('no good week this session'); process.exit(2); }
@@ -136,8 +139,9 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
   if (process.env.PLANNER) { await plannerRun(); await browser.close(); return; }
   await page.getByText(K['nav.scanner'], { exact: true }).last().waitFor({ timeout: 240000 });
   await page.waitForTimeout(2500);
-  const readCards = () => page.evaluate(() => [...document.querySelectorAll('[role="button"]')].filter((e) => /^View recipe: /.test(e.getAttribute('aria-label') || '')).map((e) => ({
-    label: e.getAttribute('aria-label'), title: e.getAttribute('aria-label').replace('View recipe: ', ''), emoji: ((e.innerText || '').match(/\p{Extended_Pictographic}/u) || [''])[0] })));
+  const PREFIX = K['a11y.viewRecipeNamed'].replace('{title}', '');
+  const readCards = () => page.evaluate((PREFIX) => [...document.querySelectorAll('[role="button"]')].filter((e) => (e.getAttribute('aria-label') || '') && e.getAttribute('aria-label').startsWith(PREFIX)).map((e) => ({
+    label: e.getAttribute('aria-label'), title: e.getAttribute('aria-label').slice(PREFIX.length), emoji: ((e.innerText || '').match(/\p{Extended_Pictographic}/u) || [''])[0] })), PREFIX);
   await page.getByText(K['scanner.generateRecipes'], { exact: true }).first().click();
   await page.getByText(K['recipeFeed.title'], { exact: true }).first().waitFor({ timeout: 180000 });
   await page.waitForTimeout(6000);
