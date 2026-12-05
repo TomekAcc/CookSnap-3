@@ -101,7 +101,8 @@ const DAIRY = lang === 'pl' ? /mleko|mleka|ser |sera|masło|masła|śmietan|jogu
 
   // PLANNER=1: only the Meal Planner sheet (Profile > Meal Planner > auto-fill the week), regenerated until the week suits the slide: 7 days planned,
   // at least 5 different dishes, at most one egg dish, every icon one we can show as the iPhone's own emoji. Shoots planner.png (+ .emoji.json).
-  const OK_EMOJI = new Set(['🍝', '🍳', '🥗', '🍚', '🥣', '🥪', '🍗', '🥬', '🍅', '🫒', '🍋', '🌿', '🧀', '🫑', '🫘', '🟡', '🥜', '🥛', '🍞', '🌶️', '🧂', '🥚', '🥕', '🥦', '🍓', '🥒', '🧈']);
+  const OK_EMOJI = new Set(['🍝', '🍳', '🥗', '🍚', '🥣', '🥪', '🍗', '🥬', '🍅', '🫒', '🍋', '🌿', '🧀', '🫑', '🫘', '🟡', '🥜', '🥛', '🍞', '🌶️', '🧂', '🥚', '🥕', '🥦', '🍓', '🥒', '🧈',
+    '🍲', '🥘', '🌯', '🍜', '🥞', '🌾', '🫙', '💧', '🍎']);   // + what tools/emoji_atlas/apple160 holds
   const EGG = /omelet|omlet|frittata|egg|jaj|scramble|jajecz/i;
   const readWeek = () => page.evaluate(() => {
     const lines = document.body.innerText.split('\n').map((l) => l.trim());

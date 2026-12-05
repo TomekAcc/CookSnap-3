@@ -27,12 +27,11 @@ Where each screen comes from:
 |---|---|
 | EN 01, 04, 05, 06; PL 01-06 | Real iPhone 16 Pro screenshots in `source/iphone/` (Expo Go, PRO testing switch on for PRO screens), through `tools/clean_iphone.py <shot> <out> [top-rows]` (replaces the live status bar by a clean 9:41; nothing else changes). The Expo Go dev button (blue gear) was retouched out by hand where it showed. |
 | EN 01, PL 01 | Also `tools/truncate_card.py <shot> <out>`: the "Detected Ingredients" card ends after the last chip row the floating button does not touch (real border and corners redrawn). |
-| EN 02, 03, 07; PL 07 | The app's web build with real AI through the proxy, `tools/capture-batch.js` (402 x 874 pt, the iPhone 16 Pro screen), then `tools/patch_emoji.py` (below). |
+| EN 02, 03, 05, 07; PL 07 | The app's web build with real AI through the proxy, `tools/capture-batch.js` (402 x 874 pt, the iPhone 16 Pro screen; with `PLANNER=1` the Meal Planner), then `tools/patch_emoji.py` (below). Sheets get `tools/clean_backdrop.py` (hides the page peeking above the sheet) and, if the fade-in had not run, `tools/dim_backdrop.py` (the dimmed backdrop the other slides show). |
 
 **Emoji.** A browser on Linux draws emoji with the Noto font, which is not what the app shows on an iPhone. `capture-batch.js` records the position of every
 emoji; `tools/patch_emoji.py <capture> <capture.emoji.json> <out> <list|sheet>` paints over each one with the same emoji cropped from a REAL iPhone
-screenshot of the app (`tools/emoji_atlas/`, see `meta.json`). Emoji that are not in the atlas are reported and left as they are, so use recipes whose
-icons are covered. Card icons: pasta, fried egg, salad, rice, bowl, sandwich; ingredient rows: chicken, lettuce, tomato, olive, lemon, spaghetti, herb,
+screenshot of the app (`tools/emoji_atlas/`, see `meta.json`); emoji that are not in those crops come from `tools/emoji_atlas/apple160/` (42 Apple emoji, 160 px PNG with alpha, from Emojipedia, iOS 26.4; `SOURCES.csv` lists each file's page; Apple's artwork, used only as it looks on an iPhone in screenshots of the app). Only the glyph is laid over the screen (never a whole square), so icon tiles and rows keep their shape. An emoji that is in neither set is reported and left as it is. Card icons: pasta, fried egg, salad, rice, bowl, sandwich; ingredient rows: chicken, lettuce, tomato, olive, lemon, spaghetti, herb,
 cheese, pepper, bean, yellow circle, peanut, milk, bread, chilli, salt; chips: egg, milk, cheese, tomato, pepper, lemon, carrot, broccoli, lettuce,
 strawberry, cucumber, butter. To add one: crop it from a real iPhone screenshot into the atlas and add it to `meta.json`.
 
@@ -45,6 +44,5 @@ icons from the atlas, at most one egg dish, no "strawberry milk bowl". Nothing i
 Source photo for slide 01: `source/ai-fridge-argolink.png` (AI-generated; keep the prompt, date and the site's terms with it).
 
 Known limits:
-- EN 05 (planner) is a real screenshot whose week contains three egg dishes; recapture it on the phone if that matters.
 - The captions are drafts; check the PRO wording once real prices exist. If the app is renamed, the screens that show the "CookSnap" wordmark need recapturing.
 - The Google Play set (`final/google/`) is still in the old style.
