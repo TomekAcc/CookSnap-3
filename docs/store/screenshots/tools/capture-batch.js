@@ -28,7 +28,8 @@ const STATUS_BAR = fs.readFileSync(path.join(__dirname, 'capture.js'), 'utf8').m
 const FRIDGE = {
   en: [['Eggs', '🥚'], ['Milk', '🥛'], ['Cheddar Cheese', '🧀'], ['Butter', '🧈'], ['Cherry Tomatoes', '🍅'], ['Red Bell Pepper', '🫑'], ['Yellow Bell Pepper', '🫑'], ['Spinach', '🥬'], ['Lemons', '🍋'], ['Strawberries', '🍓'], ['Carrots', '🥕'], ['Cucumber', '🥒'], ['Broccoli', '🥦'], ['Chicken Breast', '🍗']]
     .concat(process.env.PLANNER ? [['Green Olives', '🫒'], ['Pesto', '🌿'], ['Apples', '🍎'], ['Lettuce', '🥬']] : []),   // the planner slide says 18 fridge items, like slide 01
-  pl: [['Jajka', '🥚'], ['Mleko', '🥛'], ['Ser żółty', '🧀'], ['Jogurt', '🥣'], ['Masło', '🧈'], ['Pomidorki koktajlowe', '🍅'], ['Czerwona papryka', '🫑'], ['Żółta papryka', '🫑'], ['Szpinak', '🥬'], ['Cytryny', '🍋'], ['Truskawki', '🍓'], ['Marchew', '🥕'], ['Ogórek', '🥒'], ['Brokuł', '🥦'], ['Pierś z kurczaka', '🍗'], ['Oliwki', '🫒']],
+  pl: [['Jajka', '🥚'], ['Mleko', '🥛'], ['Ser żółty', '🧀'], ['Jogurt', '🥣'], ['Masło', '🧈'], ['Pomidorki koktajlowe', '🍅'], ['Czerwona papryka', '🫑'], ['Żółta papryka', '🫑'], ['Szpinak', '🥬'], ['Cytryny', '🍋'], ['Truskawki', '🍓'], ['Marchew', '🥕'], ['Ogórek', '🥒'], ['Brokuł', '🥦'], ['Pierś z kurczaka', '🍗'], ['Oliwki', '🫒']]
+    .concat(process.env.PLANNER ? [['Pesto', '🌿'], ['Jabłka', '🍎'], ['Sałata', '🥬']] : []),   // the planner slide says 19 items, like PL slide 01
 }[lang];
 const PANTRY = {
   en: ['Pasta', 'Rice', 'Flour', 'Rolled oats', 'Sugar', 'Olive oil', 'Soy sauce', 'Honey', 'Tomato paste', 'Salt', 'Black pepper', 'Paprika', 'Oregano', 'Cinnamon', 'Mustard', 'Ketchup'],
