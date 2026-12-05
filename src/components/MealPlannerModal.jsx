@@ -36,6 +36,7 @@ import { log } from "../utils/log";
 import { useEntitlements } from "../context/EntitlementsContext";
 import { useInventory } from "../context/InventoryContext";
 import { useLanguage } from "../context/LanguageContext";
+import { translateCount } from "../i18n";
 import { useLibrary } from "../context/LibraryContext";
 import { useNavigation } from "../context/NavigationContext";
 import { useRecipes } from "../context/RecipesContext";
@@ -756,18 +757,22 @@ export default function MealPlannerModal() {
           : fridgeEmpty
             ? t("mealPlanner.subtitleScanMore", { count: plannedCount })
             : fridgeCount > 0
-              ? t(
-                  fridgeCount === 1
-                    ? "mealPlanner.subtitleFridgeOne"
-                    : "mealPlanner.subtitleFridgeOther",
-                  { count: plannedCount, items: fridgeCount }
-                )
-              : t(
-                  pantryStaples.length === 1
-                    ? "mealPlanner.subtitlePantryOne"
-                    : "mealPlanner.subtitlePantryOther",
-                  { count: plannedCount, items: pantryStaples.length }
-                )
+              ? fridgeCount === 1
+                ? t("mealPlanner.subtitleFridgeOne", { count: plannedCount, items: fridgeCount })
+                : translateCount(
+                    recipeLanguageId,
+                    fridgeCount,
+                    { few: "mealPlanner.subtitleFridgeFew", many: "mealPlanner.subtitleFridgeMany", fallback: "mealPlanner.subtitleFridgeOther" },
+                    { count: plannedCount, items: fridgeCount }
+                  )
+              : pantryStaples.length === 1
+                ? t("mealPlanner.subtitlePantryOne", { count: plannedCount, items: pantryStaples.length })
+                : translateCount(
+                    recipeLanguageId,
+                    pantryStaples.length,
+                    { few: "mealPlanner.subtitlePantryFew", many: "mealPlanner.subtitlePantryMany", fallback: "mealPlanner.subtitlePantryOther" },
+                    { count: plannedCount, items: pantryStaples.length }
+                  )
       }
       type="bottom-sheet"
       scroll={false}
