@@ -8,6 +8,8 @@ import { useScan } from "../src/context/ScanContext";
 import { useEntitlements } from "../src/context/EntitlementsContext";
 import { useInventory } from "../src/context/InventoryContext";
 import ScanMoreSheet from "../src/components/scanner/ScanMoreSheet";
+import { CONSENT_HANDOFF_MS } from "../src/components/scanner/useScanCapture";
+import { useAiConsent } from "../src/context/AiConsentContext";
 import { EXIT_DURATION_MS } from "../src/utils/bottomSheet";
 import { FREE_DAILY_FRIDGE_SCANS, FREE_DAILY_PANTRY_SCANS } from "../src/constants/limits";
 import { toastStore } from "../src/utils/toastStore";
@@ -27,7 +29,7 @@ const { pickImageFromLibrary } = require("../src/utils/imagePicker");
 const ANCHOR = { x: 250, y: 100, width: 100, height: 30 };
 let ctx;
 function Probe() {
-  ctx = { modal: useModalState(), scan: useScan(), ent: useEntitlements(), inv: useInventory() };
+  ctx = { modal: useModalState(), scan: useScan(), ent: useEntitlements(), inv: useInventory(), consent: useAiConsent() };
   return null;
 }
 
@@ -156,6 +158,62 @@ describe.each([
     await handoff();
     expect(pickImageFromLibrary).not.toHaveBeenCalled();
     expect(ctx.modal.proReason).toBe(cfg.reason);
+  });
+
+  describe("first-time AI consent hand-off", () => {
+    // The consent sheet (a native Modal) is still closing when the answer comes back; iOS drops a camera or picker
+    // presentation started at that moment, so nothing opens until CONSENT_HANDOFF_MS after the answer.
+    const flush = () => act(async () => {});
+    const advance = (ms) => act(async () => { jest.advanceTimersByTime(ms); });
+    const GALLERY_GAP_MS = EXIT_DURATION_MS + 40; // the popover's own close gap
+
+    it("Take Photo opens the camera only CONSENT_HANDOFF_MS after the consent answer", async () => {
+      await AsyncStorage.removeItem("cooksnap:aiConsent:v1");
+      await mount(kind);
+      await openSheet(kind);
+      fireEvent.press(screen.getByLabelText("Take Photo"));
+      await advance(GALLERY_GAP_MS);
+      await flush();
+      expect(ctx.consent.consentSheetOpen).toBe(true);
+      expect(cfg.camera(ctx)).toBe(false);
+      await act(async () => ctx.consent.answerAiConsent(true));
+      await flush();
+      expect(cfg.camera(ctx)).toBe(false);
+      await advance(CONSENT_HANDOFF_MS - 1);
+      expect(cfg.camera(ctx)).toBe(false);
+      await advance(1);
+      expect(cfg.camera(ctx)).toBe(true);
+    });
+
+    it("From Gallery opens the picker only CONSENT_HANDOFF_MS after the consent answer", async () => {
+      await AsyncStorage.removeItem("cooksnap:aiConsent:v1");
+      pickImageFromLibrary.mockResolvedValue({ status: "canceled" });
+      await mount(kind);
+      await openSheet(kind);
+      fireEvent.press(screen.getByLabelText("From Gallery"));
+      await advance(GALLERY_GAP_MS);
+      await flush();
+      expect(ctx.consent.consentSheetOpen).toBe(true);
+      await act(async () => ctx.consent.answerAiConsent(true));
+      await flush();
+      expect(pickImageFromLibrary).not.toHaveBeenCalled();
+      await advance(CONSENT_HANDOFF_MS - 1);
+      expect(pickImageFromLibrary).not.toHaveBeenCalled();
+      await advance(1);
+      expect(pickImageFromLibrary).toHaveBeenCalledTimes(1);
+    });
+
+    it("a refused consent opens nothing", async () => {
+      await AsyncStorage.removeItem("cooksnap:aiConsent:v1");
+      await mount(kind);
+      await openSheet(kind);
+      fireEvent.press(screen.getByLabelText("Take Photo"));
+      await advance(GALLERY_GAP_MS);
+      await flush();
+      await act(async () => ctx.consent.answerAiConsent(false));
+      await advance(CONSENT_HANDOFF_MS * 2);
+      expect(cfg.camera(ctx)).toBe(false);
+    });
   });
 
   it("tapping outside closes it", async () => {

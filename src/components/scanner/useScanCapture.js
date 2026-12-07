@@ -14,7 +14,7 @@ import { showToast } from "../../utils/toast";
 // presentation started in the same moment: the camera Modal never appears and the photo picker's promise never settles
 // (the first-install bug of build 7). So after a consent that was asked just now we wait for the sheet's exit animation
 // to finish, the same hand-off ScanMoreSheet uses (GALLERY_HANDOFF_MS) before it opens the camera or the picker.
-export const CONSENT_HANDOFF_MS = EXIT_DURATION_MS + 40;
+export const CONSENT_HANDOFF_MS = EXIT_DURATION_MS + 150; // a larger margin than ScanMoreSheet's popover gap: slower iPhones need it
 
 /**
  * Everything the fridge and pantry scanners share for getting a photo: the camera
