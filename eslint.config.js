@@ -68,4 +68,9 @@ module.exports = [
     files: ["scripts/**/*.js", "*.config.js", "live/*.js", "jest.setup.js"],
     languageOptions: { globals: { __dirname: "readonly", process: "readonly", module: "writable", global: "writable" } },
   },
+  {
+    // Node tools for store screenshots and icon renders (run by hand, never bundled into the app).
+    files: ["docs/store/screenshots/tools/**/*.js", "assets/source/**/*.js"],
+    languageOptions: { globals: { __dirname: "readonly", process: "readonly", Buffer: "readonly", module: "writable" } },
+  },
 ];
