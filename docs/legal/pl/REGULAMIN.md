@@ -1,6 +1,6 @@
 # CookSnap — Regulamin
 
-**Ostatnia aktualizacja:** 9 listopada 2026 r.
+**Ostatnia aktualizacja:** 7 grudnia 2026 r.
 
 ## 1. Kim jesteśmy i czego dotyczy regulamin
 

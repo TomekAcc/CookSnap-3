@@ -3,7 +3,7 @@
 > **DRAFT for review.** Not legal advice. Items in `[BRACKETS]` must be filled in before publishing, and a
 > lawyer should read the final text (especially sections 3, 4, 11, 14 and 15).
 
-**Last updated:** 9 November 2026
+**Last updated:** 7 December 2026
 
 ## 1. Who we are, and what these terms cover
 

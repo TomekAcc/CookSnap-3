@@ -4,7 +4,7 @@
 > on the date below), not legal advice. Items in `[BRACKETS]` must be filled in, and the points under
 > "Verify before publishing" at the end must be confirmed, before this is put online.
 
-**Last updated:** 9 November 2026
+**Last updated:** 7 December 2026
 
 ## 1. Who we are
 

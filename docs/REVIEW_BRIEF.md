@@ -38,32 +38,39 @@ Store material (`docs/store/screenshots/`)
 - Known gap: the Google Play set (`final/google/`) is still in the old style.
 
 ## 3. Verification status
-- Unit tests: 453 app tests and 69 proxy tests pass; eslint clean (last full run before commit 9595d68).
+- Unit tests: 453 app tests and 70 proxy tests pass; eslint clean (last full run 2026-12-07).
 - Preview OTA (EAS Update, branch `preview`) carries all fixes, including the planner plural fix.
 - iOS build 7 (1.0.0, with the planner plural fix) was built and submitted to TestFlight on 2026-12-07:
   https://expo.dev/accounts/tomekacc/projects/cook-ai/builds/405b2c07-36a5-48d4-bb9c-be5320fab270
-  Build 6 is still the one selected on the App Store version page; it must be swapped for build 7.
+  Build 7 is now the build selected on the App Store version 1.0 page (swapped from build 6 on 2026-12-07).
+- Build 7 was made with the `production` profile (commit 2db524a, 2026-12-05). The EAS `production` environment has
+  `EXPO_PUBLIC_LEGAL_LIVE=1` (set 9 November 2026, never changed since), so the legal links are shown in the app
+  (Settings > About and under the PRO button). The environment also holds `EXPO_PUBLIC_GEMINI_PROXY_URL` and
+  `EXPO_PUBLIC_REVENUECAT_IOS_KEY`.
+- Legal pages: company address and NIP are in a closing "Contact and company details" section of the terms and privacy
+  pages (EN and PL); "Last updated" is 7 December 2026; the proxy with the rebuilt pages is deployed and the live
+  `/terms`, `/privacy`, `/pl/terms` and `/pl/privacy` were checked.
 - Production OTA has NOT been published and must not be without the owner's explicit approval.
 
-## 4. Open items (waiting on Apple or on the owner)
-Update 2026-12-07 (from the owner's App Store Connect screenshots): Business page shows the corrected name
-"Tomasz Białasiewicz"; Free Apps and Paid Apps agreements Active; bank account (Bank Millennium) Active;
-tax forms (W-8BEN and certificate of foreign status) Active; Digital Services Act and DAC7 Active (DAC7 answered "No":
-no personal services). So the three Apple-side blockers listed first below are resolved.
-On the 1.0 version page: review notes (no sign-in needed, AI explanation), contact details, copyright and version are
-filled in; release mode is "Automatically release" (manual is recommended for a first release). Not yet verified from
-screenshots: app screenshots uploaded, description, keywords, URLs, App Privacy, age rating, subscription metadata.
-- Apple EU DSA trader verification (case 30000007033494): documents sent, including an English translation of the
-  CEIDG extract. Waiting for a decision.
-- Name correction (case 30000008906015): "Biaasiewicz" must become "Białasiewicz". Waiting.
-- Paid Apps Agreement, bank and tax forms: owner's side, not touched by the assistant.
-- App Store Connect listing: texts, App Privacy answers, age rating, subscription metadata, screenshots upload.
+## 4. Open items
+Resolved (owner's App Store Connect screenshots, 2026-12-07): Business page shows the corrected name
+"Tomasz Białasiewicz" (name correction case 30000008906015 closed); Free Apps and Paid Apps agreements Active; bank
+account (Bank Millennium) Active; tax forms (W-8BEN and certificate of foreign status) Active; Digital Services Act
+(trader verification, case 30000007033494) and DAC7 Active (DAC7 answered "No": no personal services).
+
+On the 1.0 version page the owner reports, 2026-12-07, that the screenshots, description, App Privacy answers, age rating
+and subscriptions (`cooksnap_pro_annual`, `cooksnap_pro_monthly`) have been checked and are complete. The assistant saw
+only the screenshots of review notes, contact details, copyright, version and the build; the rest is the owner's
+confirmation. Release mode on the page was "Automatically release" (manual is recommended for a first release).
+
+Remaining:
+- Owner: final look at the version page, then "Submit for Review" (always the owner's click).
 - Owner to-dos: Google AI Studio budget alert and shortest log retention; check Data Privacy Framework status of
   Google and RevenueCat; keep copies of the DPAs; record the provenance of the AI-generated fridge photo used in
   slide 01; accountant for VAT; optional lawyer review of the legal pages.
 - Known product flaw, deferred until after launch: when the AI returns too few planner meals, the planner is padded
   with generic template dishes ("Eggs Skillet Bowl", "Quick Milk Stir-Fry", ...).
-- Not yet done: store listings in languages beyond EN and PL.
+- Not yet done: store listings in languages beyond EN and PL; Google Play screenshots in the new style.
 
 ## 5. Constraints the assistant works under
 - Production `eas update` only on explicit approval. Never enters Apple passwords or 2FA. Does not touch
