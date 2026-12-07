@@ -4,8 +4,8 @@
 
 ## 1. Kim jesteśmy i czego dotyczy regulamin
 
-CookSnap prowadzi **Tomasz Białasiewicz**, jednoosobowa działalność gospodarcza wpisana do CEIDG,
-ul. Horacego Safrina 18, 91-177 Łódź, Polska, NIP 9472021327 („my”, „nas”, „Usługodawca”). Regulamin określa zasady korzystania z
+CookSnap prowadzi **Tomasz Białasiewicz**, jednoosobowa działalność gospodarcza wpisana do CEIDG („my”, „nas”, „Usługodawca”).
+Pełne dane kontaktowe i dane firmy podajemy na końcu tego dokumentu. Regulamin określa zasady korzystania z
 aplikacji mobilnej CookSnap oraz serwera, który ją obsługuje (razem: „aplikacja”), i jest regulaminem świadczenia usług drogą
 elektroniczną. Instalując lub używając aplikacji, akceptujesz regulamin. Jeśli go nie akceptujesz, nie korzystaj z aplikacji.
 O przetwarzaniu danych piszemy w [Polityce prywatności](https://cooksnap-proxy.cooksnap.workers.dev/pl/privacy), a o ostrzeżeniach
@@ -226,7 +226,7 @@ podmiot ADR w Twoim kraju.
   sieci).
 - **Beneficjent trzeci.** Apple i jego spółki zależne są beneficjentami trzecimi regulaminu i po jego akceptacji mogą go egzekwować
   wobec Ciebie.
-- **Kontakt.** Pytania, skargi i roszczenia dotyczące aplikacji kieruj do nas, na dane z punktu 17.
+- **Kontakt.** Pytania, skargi i roszczenia dotyczące aplikacji kieruj do nas, na dane z sekcji „Dane kontaktowe i dane firmy” na końcu tego dokumentu.
 
 **15.2 Jeśli pobrałeś aplikację z Google Play**, do zakupu stosuje się Warunki korzystania z Google Play, Google nie odpowiada za
 aplikację, a płatności, zwroty i zarządzanie subskrypcją obsługuje Google Play.
@@ -239,11 +239,6 @@ my możemy przenieść swoje na następcę prawnego działalności, powiadamiaj�
 spowodowane zdarzeniami, na które nie mamy rozsądnego wpływu. Regulamin jest dostępny w języku polskim i angielskim; dla konsumentów
 w Polsce wiążąca jest wersja polska.
 
-## 17. Dane kontaktowe
-
-**Tomasz Białasiewicz**, jednoosobowa działalność gospodarcza wpisana do Centralnej Ewidencji i Informacji o Działalności Gospodarczej
-(CEIDG), ul. Horacego Safrina 18, 91-177 Łódź, Polska, NIP 9472021327, e-mail **cooksnap.support@gmail.com**.
-
 ## Załącznik 1: wzór formularza odstąpienia od umowy
 
 (Wypełnij i wyślij ten formularz tylko wtedy, gdy chcesz odstąpić od umowy. Subskrypcję kupioną przez App Store lub Google Play
@@ -254,3 +249,13 @@ Adresat: Tomasz Białasiewicz, ul. Horacego Safrina 18, 91-177 Łódź, Polska, 
 Ja, niżej podpisany(-a), informuję o moim odstąpieniu od umowy o świadczenie następującej usługi cyfrowej: subskrypcja CookSnap PRO.
 Data zawarcia umowy: ........  Imię i nazwisko konsumenta: ........  Adres konsumenta: ........
 Data: ........  Podpis (tylko jeśli formularz jest wysyłany w formie papierowej): ........
+
+## Dane kontaktowe i dane firmy
+
+**Tomasz Białasiewicz** (jednoosobowa działalność gospodarcza wpisana do Centralnej Ewidencji i Informacji o Działalności Gospodarczej, CEIDG)
+
+ul. Horacego Safrina 18, 91-177 Łódź, Polska
+
+NIP 9472021327
+
+E-mail: **cooksnap.support@gmail.com**

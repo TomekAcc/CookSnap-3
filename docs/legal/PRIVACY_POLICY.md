@@ -8,8 +8,8 @@
 
 ## 1. Who we are
 
-CookSnap ("the app") is provided by **Tomasz Białasiewicz** (sole proprietorship, registered in CEIDG),
-ul. Horacego Safrina 18, 91-177 Łódź, Poland, NIP 9472021327 ("we", "us"). We are the controller of the personal
+CookSnap ("the app") is provided by **Tomasz Białasiewicz** (sole proprietorship registered in CEIDG; "we", "us").
+Full contact and company details are at the end of this document. We are the controller of the personal
 data described here.
 
 Contact for anything about your data: **cooksnap.support@gmail.com**
@@ -88,7 +88,7 @@ request can be processed outside the EU/EEA, including in the United States. Whe
 European Commission, we rely on the safeguards in Article 46 GDPR: for a provider certified under the EU–US Data Privacy Framework,
 the Commission's adequacy decision for that framework (10 July 2023); for any other provider, the Standard Contractual Clauses of the
 Commission that form part of that provider's data-processing terms with us. You can ask us for a copy of these safeguards at the
-address in section 1.
+email address in the section "Contact and company details" at the end of this document.
 
 ## 7. Your rights
 
@@ -143,6 +143,16 @@ need a separate consent. There are no cookies, no advertising ID, no fingerprint
 We may update this policy. The date at the top shows the latest version, and we will tell you in the
 app if a change is material.
 
+## Contact and company details
+
+**Tomasz Białasiewicz** (sole proprietorship, registered in the Central Registry and Information on Business, CEIDG)
+
+ul. Horacego Safrina 18, 91-177 Łódź, Poland
+
+NIP 9472021327
+
+Email: **cooksnap.support@gmail.com**
+
 ## Verify before publishing (delete this section afterwards)
 
 0. Telegram only receives a "new feedback" notice without any user text (checked in `proxy/src/feedback.js`), so it is not
@@ -159,7 +169,7 @@ app if a change is material.
    turning one on as explicit consent. For stronger footing, add a one-time consent line the first time someone
    switches on a health-related preference, and keep a record that it was given (a flag on the phone is enough).
    Decide with a lawyer.
-5. Whether the business address may be shown publicly (it is required for EU "trader" status in the stores).
+5. Whether the business address may be shown publicly (it is required for EU "trader" status in the stores). It is shown only in the section at the end of the document.
 6. Records of processing (Art. 30) and a short internal data-incident procedure: see `INTERNAL_PROCEDURES.md`.
 7. The Polish version (`pl/POLITYKA_PRYWATNOSCI.md`) exists; keep it identical in substance to this English text whenever either changes.
 8. Have a lawyer read the final text.

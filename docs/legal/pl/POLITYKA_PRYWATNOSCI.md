@@ -4,8 +4,8 @@
 
 ## 1. Kim jesteśmy
 
-CookSnap („aplikacja”) prowadzi **Tomasz Białasiewicz**, jednoosobowa działalność gospodarcza wpisana do CEIDG,
-ul. Horacego Safrina 18, 91-177 Łódź, Polska, NIP 9472021327 („my”, „nas”). Jesteśmy administratorem danych osobowych opisanych w
+CookSnap („aplikacja”) prowadzi **Tomasz Białasiewicz**, jednoosobowa działalność gospodarcza wpisana do CEIDG („my”, „nas”).
+Pełne dane kontaktowe i dane firmy podajemy na końcu tego dokumentu. Jesteśmy administratorem danych osobowych opisanych w
 tej polityce.
 
 Kontakt we wszystkich sprawach dotyczących danych: **cooksnap.support@gmail.com**
@@ -86,7 +86,7 @@ zapytania mogą być przetwarzane poza UE/EOG, w tym w Stanach Zjednoczonych. Je
 stwierdzającej odpowiedni stopień ochrony, opieramy się na zabezpieczeniach z art. 46 RODO: w przypadku dostawcy certyfikowanego w unijno-
 amerykańskich Ramach Ochrony Danych (Data Privacy Framework) — na decyzji wykonawczej Komisji dla tych ram (10 lipca 2023 r.); w przypadku
 każdego innego dostawcy — na standardowych klauzulach umownych Komisji, które są częścią jego warunków przetwarzania danych zawartych z nami.
-Kopię tych zabezpieczeń możesz otrzymać na prośbę, pisząc na adres z punktu 1.
+Kopię tych zabezpieczeń możesz otrzymać na prośbę, pisząc na adres e-mail z sekcji „Dane kontaktowe i dane firmy” na końcu tego dokumentu.
 
 ## 7. Twoje prawa
 
@@ -137,3 +137,13 @@ Nie używamy plików cookie, identyfikatora reklamowego, odcisku urządzenia ani
 ## 11. Zmiany
 
 Możemy zmieniać tę politykę. Data na górze pokazuje najnowszą wersję, a o istotnej zmianie poinformujemy w aplikacji.
+
+## Dane kontaktowe i dane firmy
+
+**Tomasz Białasiewicz** (jednoosobowa działalność gospodarcza wpisana do Centralnej Ewidencji i Informacji o Działalności Gospodarczej, CEIDG)
+
+ul. Horacego Safrina 18, 91-177 Łódź, Polska
+
+NIP 9472021327
+
+E-mail: **cooksnap.support@gmail.com**

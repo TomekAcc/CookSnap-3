@@ -7,8 +7,8 @@
 
 ## 1. Who we are, and what these terms cover
 
-CookSnap is provided by **Tomasz Białasiewicz** (sole proprietorship, registered in CEIDG),
-ul. Horacego Safrina 18, 91-177 Łódź, Poland, NIP 9472021327 ("we", "us"). These terms are the agreement between you and us for
+CookSnap is provided by **Tomasz Białasiewicz** (sole proprietorship registered in CEIDG; "we", "us"). Full contact and
+company details are at the end of this document. These terms are the agreement between you and us for
 the CookSnap mobile app and the server that supports it (together, "the app"). By installing or using the
 app you accept them. If you do not accept them, do not use the app. How we handle data is described in the
 [Privacy Policy](https://cooksnap-proxy.cooksnap.workers.dev/privacy).
@@ -234,7 +234,7 @@ Competition and Consumer Protection (UOKiK), or an alternative dispute resolutio
   provider's) when using the app.
 - **Third-party beneficiary.** Apple and its subsidiaries are third-party beneficiaries of these terms and
   may enforce them against you once you accept them.
-- **Contact.** Questions, complaints or claims about the app go to us at the contact details in section 17.
+- **Contact.** Questions, complaints or claims about the app go to us at the contact details in the section "Contact and company details" at the end of this document.
 
 **15.2 If you downloaded the app from Google Play**, the Google Play Terms of Service apply to the
 purchase, Google is not responsible for the app, and payments, refunds and subscription management are
@@ -249,12 +249,6 @@ We are not liable for delay or failure caused by events beyond our reasonable co
 written in English. Where a Polish version is offered to you, the Polish version is the one that applies
 to Polish consumers if the two differ.
 
-## 17. Who to contact
-
-**Tomasz Białasiewicz** (sole proprietorship, registered in CEIDG), ul. Horacego Safrina 18, 91-177 Łódź, Poland, NIP
-9472021327, email **cooksnap.support@gmail.com**.
-Registered in the Central Registry and Information on Business (CEIDG).
-
 ## Annex 1: model withdrawal form
 
 (Fill in and send this form only if you want to withdraw from the contract. A subscription bought through the App Store or Google Play is normally handled there first.)
@@ -264,6 +258,16 @@ To: Tomasz Białasiewicz, ul. Horacego Safrina 18, 91-177 Łódź, Poland, cooks
 I hereby give notice that I withdraw from my contract for the following digital service: CookSnap PRO subscription.
 Ordered on: ........  Name of the consumer: ........  Address of the consumer: ........
 Date: ........  Signature (only if this form is sent on paper): ........
+
+## Contact and company details
+
+**Tomasz Białasiewicz** (sole proprietorship, registered in the Central Registry and Information on Business, CEIDG)
+
+ul. Horacego Safrina 18, 91-177 Łódź, Poland
+
+NIP 9472021327
+
+Email: **cooksnap.support@gmail.com**
 
 ## Verify before publishing (delete this section afterwards)
 

@@ -48,6 +48,24 @@ describe("legal pages", () => {
     }
   });
 
+  it("the NIP is only in the contact section at the end; privacy pages show the address only there", () => {
+    const heading = { terms: "Contact and company details", privacy: "Contact and company details", "pl/terms": "Dane kontaktowe i dane firmy", "pl/privacy": "Dane kontaktowe i dane firmy" };
+    for (const [name, title] of Object.entries(heading)) {
+      const html = LEGAL_PAGES[name];
+      const at = html.lastIndexOf(`${title}</h2>`);
+      assert.ok(at > 0, `${name} has no "${title}" section`);
+      const before = html.slice(0, at), after = html.slice(at);
+      assert.ok(!/9472021327/.test(before), `${name}: NIP before the contact section`);
+      // (the withdrawal form's addressee in the terms is the one other place the address appears: the form must be usable on its own)
+      if (name.endsWith("privacy")) assert.ok(!/Horacego Safrina/.test(before), `${name}: address before the contact section`);
+      assert.match(after, /Horacego Safrina 18, 91-177 Łódź/);
+      assert.match(after, /NIP 9472021327/);
+      assert.match(after, /cooksnap\.support@gmail\.com/);
+      assert.ok(!/\+48|531 ?904/.test(html), `${name} shows a phone number`);
+      assert.ok(!/<h2[^>]*>/.test(after.slice(after.indexOf("</h2>"))), `${name}: the contact section is not the last section`);
+    }
+  });
+
   it("the Polish pages are Polish and link to each other, the English ones to theirs", () => {
     assert.match(LEGAL_PAGES["pl/terms"], /<html lang="pl">/);
     assert.match(LEGAL_PAGES["pl/terms"], /href="\/pl\/privacy"/);
