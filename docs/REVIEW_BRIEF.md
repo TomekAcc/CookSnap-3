@@ -40,11 +40,19 @@ Store material (`docs/store/screenshots/`)
 ## 3. Verification status
 - Unit tests: 453 app tests and 69 proxy tests pass; eslint clean (last full run before commit 9595d68).
 - Preview OTA (EAS Update, branch `preview`) carries all fixes, including the planner plural fix.
-- iOS build 6 is in TestFlight (before the planner plural fix). A newer build with that fix was started on
-  2026-12-05: https://expo.dev/accounts/tomekacc/projects/cook-ai/builds/405b2c07-36a5-48d4-bb9c-be5320fab270
+- iOS build 7 (1.0.0, with the planner plural fix) was built and submitted to TestFlight on 2026-12-07:
+  https://expo.dev/accounts/tomekacc/projects/cook-ai/builds/405b2c07-36a5-48d4-bb9c-be5320fab270
+  Build 6 is still the one selected on the App Store version page; it must be swapped for build 7.
 - Production OTA has NOT been published and must not be without the owner's explicit approval.
 
 ## 4. Open items (waiting on Apple or on the owner)
+Update 2026-12-07 (from the owner's App Store Connect screenshots): Business page shows the corrected name
+"Tomasz Białasiewicz"; Free Apps and Paid Apps agreements Active; bank account (Bank Millennium) Active;
+tax forms (W-8BEN and certificate of foreign status) Active; Digital Services Act and DAC7 Active (DAC7 answered "No":
+no personal services). So the three Apple-side blockers listed first below are resolved.
+On the 1.0 version page: review notes (no sign-in needed, AI explanation), contact details, copyright and version are
+filled in; release mode is "Automatically release" (manual is recommended for a first release). Not yet verified from
+screenshots: app screenshots uploaded, description, keywords, URLs, App Privacy, age rating, subscription metadata.
 - Apple EU DSA trader verification (case 30000007033494): documents sent, including an English translation of the
   CEIDG extract. Waiting for a decision.
 - Name correction (case 30000008906015): "Biaasiewicz" must become "Białasiewicz". Waiting.
