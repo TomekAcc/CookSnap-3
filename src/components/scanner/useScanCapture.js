@@ -5,9 +5,16 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useModalState } from "../../context/ModalContext";
 import { useAiConsent } from "../../context/AiConsentContext";
 import { useScan } from "../../context/ScanContext";
+import { EXIT_DURATION_MS } from "../../utils/bottomSheet";
 import { log } from "../../utils/log";
 import { pickImageFromLibrary } from "../../utils/imagePicker";
 import { showToast } from "../../utils/toast";
+
+// The AI consent sheet is a native Modal. When it has just been answered it is still closing, and iOS silently drops a
+// presentation started in the same moment: the camera Modal never appears and the photo picker's promise never settles
+// (the first-install bug of build 7). So after a consent that was asked just now we wait for the sheet's exit animation
+// to finish, the same hand-off ScanMoreSheet uses (GALLERY_HANDOFF_MS) before it opens the camera or the picker.
+export const CONSENT_HANDOFF_MS = EXIT_DURATION_MS + 40;
 
 /**
  * Everything the fridge and pantry scanners share for getting a photo: the camera
@@ -26,7 +33,7 @@ export function useScanCapture(kind, onPhoto) {
   const scan = useScan();
   const { canScanFridge, canScanPantry } = useEntitlements();
   const { setProModalOpen, setProReason } = useModalState();
-  const { requestAiConsent } = useAiConsent();
+  const { requestAiConsent, aiConsentAccepted } = useAiConsent();
 
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
@@ -42,13 +49,21 @@ export function useScanCapture(kind, onPhoto) {
     setProModalOpen?.(true);
   };
 
+  // True when the person agreed (now or before). If the sheet was shown just now, waits for it to finish closing.
+  const ensureAiConsent = async () => {
+    const askedNow = !aiConsentAccepted;
+    if (!(await requestAiConsent())) return false;
+    if (askedNow) await new Promise((done) => setTimeout(done, CONSENT_HANDOFF_MS));
+    return true;
+  };
+
   const openCamera = async () => {
     if (!canScan) {
       showPaywall();
       return;
     }
     // Before the camera (and its permission prompt): the photo is about to go to the AI.
-    if (!(await requestAiConsent())) return;
+    if (!(await ensureAiConsent())) return;
     try {
       if (!permission?.granted) {
         const result = await requestPermission();
@@ -84,7 +99,7 @@ export function useScanCapture(kind, onPhoto) {
       showPaywall();
       return;
     }
-    if (!(await requestAiConsent())) return;
+    if (!(await ensureAiConsent())) return;
     try {
       const picked = await pickImageFromLibrary();
       if (picked.status === "denied") {

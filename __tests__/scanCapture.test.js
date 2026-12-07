@@ -6,7 +6,8 @@ import { AppProviders } from "../src/context/AppProviders";
 import { useScan } from "../src/context/ScanContext";
 import { useEntitlements } from "../src/context/EntitlementsContext";
 import { FREE_DAILY_FRIDGE_SCANS, FREE_DAILY_PANTRY_SCANS } from "../src/constants/limits";
-import { useScanCapture } from "../src/components/scanner/useScanCapture";
+import { useScanCapture, CONSENT_HANDOFF_MS } from "../src/components/scanner/useScanCapture";
+import { useAiConsent } from "../src/context/AiConsentContext";
 import { toastStore } from "../src/utils/toastStore";
 import { hideToast } from "../src/utils/toast";
 
@@ -189,5 +190,77 @@ describe.each([
       expect(result.current.modal.proReason).toBe(cfg.reason);
       expect(result.current.modal.proModalOpen).toBe(true);
     });
+  });
+});
+
+// First install: the consent sheet (a native Modal) is still closing when the answer comes back. iOS drops a camera or photo
+// picker presentation started at that moment, so nothing may open until CONSENT_HANDOFF_MS after the answer.
+describe.each(["fridge", "pantry"])("useScanCapture (%s): first-time AI consent hand-off", (kind) => {
+  async function mountWithoutConsent() {
+    await AsyncStorage.removeItem("cooksnap:aiConsent:v1");
+    const utils = renderHook(
+      () => ({ cap: useScanCapture(kind, onPhoto), scan: useScan(), consent: useAiConsent() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(utils.result.current.scan).toBeTruthy());
+    await act(async () => {});
+    return utils;
+  }
+  const flush = () => act(async () => {});
+  const advance = (ms) => act(async () => { jest.advanceTimersByTime(ms); });
+  afterEach(() => jest.useRealTimers());
+
+  it("opens the camera only CONSENT_HANDOFF_MS after the consent answer", async () => {
+    const { result } = await mountWithoutConsent();
+    const cameraOpen = () => (kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen);
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    expect(result.current.consent.consentSheetOpen).toBe(true);
+    expect(cameraOpen()).toBe(false);
+    await act(async () => result.current.consent.answerAiConsent(true));
+    await flush();
+    expect(cameraOpen()).toBe(false);
+    await advance(CONSENT_HANDOFF_MS - 1);
+    expect(cameraOpen()).toBe(false);
+    await advance(1);
+    expect(cameraOpen()).toBe(true);
+  });
+
+  it("opens the photo picker only CONSENT_HANDOFF_MS after the consent answer", async () => {
+    pickImageFromLibrary.mockResolvedValue({ status: "canceled" });
+    const { result } = await mountWithoutConsent();
+    jest.useFakeTimers();
+    act(() => { result.current.cap.pickFromGallery(); });
+    await flush();
+    expect(result.current.consent.consentSheetOpen).toBe(true);
+    await act(async () => result.current.consent.answerAiConsent(true));
+    await flush();
+    expect(pickImageFromLibrary).not.toHaveBeenCalled();
+    await advance(CONSENT_HANDOFF_MS - 1);
+    expect(pickImageFromLibrary).not.toHaveBeenCalled();
+    await advance(1);
+    expect(pickImageFromLibrary).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not open anything, and does not wait, when the consent is refused", async () => {
+    const { result } = await mountWithoutConsent();
+    const cameraOpen = () => (kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen);
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    await act(async () => result.current.consent.answerAiConsent(false));
+    await flush();
+    await advance(CONSENT_HANDOFF_MS * 2);
+    expect(cameraOpen()).toBe(false);
+  });
+
+  it("does not wait when the consent was already given", async () => {
+    await AsyncStorage.setItem("cooksnap:aiConsent:v1", "true");
+    const { result } = await mount(kind);
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    expect(kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen).toBe(true);
   });
 });
