@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useAiConsent } from "../context/AiConsentContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -8,9 +8,11 @@ import { EMERALD, WHITE } from "../theme/palette";
 
 /** The one-time "your photo goes to Google's AI" sheet. Mounted once in the app root; see AiConsentContext. */
 export default function AiConsentSheet() {
-  const { consentSheetOpen, answerAiConsent } = useAiConsent();
+  const { consentSheetOpen, answerAiConsent, trackConsentSheet } = useAiConsent();
   const { t } = useLanguage();
   const { colors } = useTheme();
+  // Lets the context know when this native Modal is really gone (the camera and the photo picker wait for that).
+  useEffect(() => trackConsentSheet(), [trackConsentSheet]);
   return (
     <StandardSmoothModal
       visible={consentSheetOpen}

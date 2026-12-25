@@ -53,6 +53,8 @@ import { AMBER, EMERALD, MISC, ROSE, SLATE, WHITE } from "../theme/palette";
 // (~16ms) is nowhere near long enough; this is the same proven-safe delay
 // used for every other Modal-to-Modal handoff in this codebase.
 const HANDOFF_MS = EXIT_DURATION_MS + 40;
+// The camera (or the consent sheet before it) is presented at once, with no entrance delay of its own, so it needs more room.
+const CAMERA_HANDOFF_MS = EXIT_DURATION_MS + 300;
 
 const DAYS_OF_WEEK = [
   { id: "mon", nameKey: "dayShort.mon", fullNameKey: "dayFull.mon" },
@@ -191,7 +193,7 @@ export default function MealPlannerModal() {
   const { scannedIngredients, pantryItems } = useInventory();
   const { savedRecipes } = useLibrary();
   const { setActiveTab } = useNavigation();
-  const { setCameraOpen, hasScanned } = useScan();
+  const { setCameraRequested, hasScanned } = useScan();
   const { getPlannerMealsFromInventory, ensureRecipeLanguage } = useRecipes();
   const {
     isPro,
@@ -329,10 +331,9 @@ export default function MealPlannerModal() {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (handoffTimerRef.current) {
-        clearTimeout(handoffTimerRef.current);
-        handoffTimerRef.current = null;
-      }
+      // Deliberately NOT clearing handoffTimerRef: every hand-off starts by closing this sheet, which unmounts it before
+      // the timer is due, so clearing it here cancelled the very screen the person asked for (camera, PRO, recipe). The
+      // timers only call context setters, which are safe after this component is gone.
     };
   }, []);
 
@@ -376,9 +377,9 @@ export default function MealPlannerModal() {
     handoffTimerRef.current = setTimeout(() => {
       handoffTimerRef.current = null;
       setActiveTab("scanner");
-      setCameraOpen?.(true);
-    }, HANDOFF_MS);
-  }, [handleClose, setActiveTab, setCameraOpen]);
+      setCameraRequested(true);
+    }, CAMERA_HANDOFF_MS);
+  }, [handleClose, setActiveTab, setCameraRequested]);
 
   // Every "show the PRO paywall from inside Meal Planner" tap MUST go
   // through this same close-first-then-open handoff, never a bare

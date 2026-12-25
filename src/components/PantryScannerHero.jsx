@@ -412,7 +412,7 @@ export default function PantryScannerHero() {
     });
   };
 
-  const { camera, openCamera: handleOpenCamera, pickFromGallery: handlePickFromGallery } =
+  const { camera, cameraSession, openCamera: handleOpenCamera, pickFromGallery: handlePickFromGallery } =
     useScanCapture("pantry", (uri, source) => completePantryScan(uri, source));
 
   return (
@@ -693,7 +693,7 @@ export default function PantryScannerHero() {
         </View>
       )}
 
-      <ScanCameraModal {...camera} hint={t("pantry.pointAtPantry")} />
+      <ScanCameraModal key={cameraSession} {...camera} hint={t("pantry.pointAtPantry")} />
 
       <ScanMoreSheet kind="pantry" anchor={scanMoreAnchor} />
     </>

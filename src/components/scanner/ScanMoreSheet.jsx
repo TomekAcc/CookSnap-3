@@ -22,7 +22,6 @@ import { useScan } from "../../context/ScanContext";
 import { useAiConsent } from "../../context/AiConsentContext";
 import { showToast } from "../../utils/toast";
 import { BLACK } from "../../theme/palette";
-import { CONSENT_HANDOFF_MS } from "./useScanCapture";
 
 // launchImageLibraryAsync presents a real native iOS view controller.
 // Confirmed via device logs: calling it right after this popover's own
@@ -56,7 +55,7 @@ export default function ScanMoreSheet({ kind = "fridge", anchor }) {
   const scan = useScan();
   const entitlements = useEntitlements();
   const modal = useModalState();
-  const { requestAiConsent, aiConsentAccepted } = useAiConsent();
+  const { ensureAiConsent } = useAiConsent();
   const { setProModalOpen, setProReason } = modal;
 
   const isPantry = kind === "pantry";
@@ -111,15 +110,6 @@ export default function ScanMoreSheet({ kind = "fridge", anchor }) {
       setProReason?.(paywallReason);
       setProModalOpen?.(true);
     }, GALLERY_HANDOFF_MS);
-  };
-
-  // True when the person agreed (now or before). When the consent sheet was shown just now it is still closing, and iOS
-  // drops a camera or photo picker presentation started at that moment, so wait for it (same hand-off as useScanCapture).
-  const ensureAiConsent = async () => {
-    const askedNow = !aiConsentAccepted;
-    if (!(await requestAiConsent())) return false;
-    if (askedNow) await new Promise((done) => setTimeout(done, CONSENT_HANDOFF_MS));
-    return true;
   };
 
   const handleTakePhoto = () => {

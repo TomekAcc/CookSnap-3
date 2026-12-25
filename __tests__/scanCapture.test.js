@@ -6,8 +6,8 @@ import { AppProviders } from "../src/context/AppProviders";
 import { useScan } from "../src/context/ScanContext";
 import { useEntitlements } from "../src/context/EntitlementsContext";
 import { FREE_DAILY_FRIDGE_SCANS, FREE_DAILY_PANTRY_SCANS } from "../src/constants/limits";
-import { useScanCapture, CONSENT_HANDOFF_MS } from "../src/components/scanner/useScanCapture";
-import { useAiConsent } from "../src/context/AiConsentContext";
+import { useScanCapture } from "../src/components/scanner/useScanCapture";
+import { CONSENT_HANDOFF_MS, SHEET_GONE_MARGIN_MS, useAiConsent } from "../src/context/AiConsentContext";
 import { toastStore } from "../src/utils/toastStore";
 import { hideToast } from "../src/utils/toast";
 
@@ -255,6 +255,50 @@ describe.each(["fridge", "pantry"])("useScanCapture (%s): first-time AI consent 
     expect(cameraOpen()).toBe(false);
   });
 
+  it("waits for the sheet to be really gone, however long the phone takes to remove it", async () => {
+    const { result } = await mountWithoutConsent();
+    const cameraOpen = () => (kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen);
+    const sheetUnmounted = result.current.consent.trackConsentSheet(); // what AiConsentSheet does while it is mounted
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    await act(async () => result.current.consent.answerAiConsent(true));
+    await advance(CONSENT_HANDOFF_MS + 700); // a slow phone: the old fixed wait would have opened the camera by now
+    expect(cameraOpen()).toBe(false);
+    act(() => sheetUnmounted());
+    await advance(SHEET_GONE_MARGIN_MS - 1);
+    expect(cameraOpen()).toBe(false);
+    await advance(1);
+    expect(cameraOpen()).toBe(true);
+  });
+
+  it("still opens if the sheet never reports that it is gone", async () => {
+    const { result } = await mountWithoutConsent();
+    result.current.consent.trackConsentSheet();
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    await act(async () => result.current.consent.answerAiConsent(true));
+    await advance(3000);
+    expect(kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen).toBe(true);
+  });
+
+  it("a second tap while the sheet is still closing waits too", async () => {
+    pickImageFromLibrary.mockResolvedValue({ status: "canceled" });
+    const { result } = await mountWithoutConsent();
+    const sheetUnmounted = result.current.consent.trackConsentSheet();
+    jest.useFakeTimers();
+    act(() => { result.current.cap.openCamera(); });
+    await flush();
+    await act(async () => result.current.consent.answerAiConsent(true));
+    act(() => { result.current.cap.pickFromGallery(); });
+    await flush();
+    expect(pickImageFromLibrary).not.toHaveBeenCalled();
+    act(() => sheetUnmounted());
+    await advance(SHEET_GONE_MARGIN_MS);
+    expect(pickImageFromLibrary).toHaveBeenCalledTimes(1);
+  });
+
   it("does not wait when the consent was already given", async () => {
     await AsyncStorage.setItem("cooksnap:aiConsent:v1", "true");
     const { result } = await mount(kind);
@@ -262,5 +306,26 @@ describe.each(["fridge", "pantry"])("useScanCapture (%s): first-time AI consent 
     act(() => { result.current.cap.openCamera(); });
     await flush();
     expect(kind === "pantry" ? result.current.scan.pantryCameraOpen : result.current.scan.cameraOpen).toBe(true);
+  });
+});
+
+// When iOS drops the camera's presentation the state still says "open". A tap must mount a new native Modal, and the X must
+// clear the stale state, or the scan buttons stay dead until the app is restarted.
+describe.each(["fridge", "pantry"])("useScanCapture (%s): a camera that never appeared", (kind) => {
+  it("every tap starts a new camera session, even if the last one is still marked open", async () => {
+    const { result } = await mount(kind);
+    await act(() => result.current.cap.openCamera());
+    const first = result.current.cap.cameraSession;
+    expect(result.current.cap.camera.open).toBe(true);
+    await act(() => result.current.cap.openCamera());
+    expect(result.current.cap.camera.open).toBe(true);
+    expect(result.current.cap.cameraSession).toBe(first + 1);
+  });
+
+  it("the X on the photo clears a stuck camera", async () => {
+    const { result } = await mount(kind);
+    await act(() => result.current.cap.openCamera());
+    act(() => (kind === "pantry" ? result.current.scan.resetPantryPhoto() : result.current.scan.resetScan()));
+    expect(result.current.cap.camera.open).toBe(false);
   });
 });

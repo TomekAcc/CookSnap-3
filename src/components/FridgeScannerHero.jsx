@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, View } from "react-native";
 import { useLanguage } from "../context/LanguageContext";
 import { useModalState } from "../context/ModalContext";
@@ -26,12 +26,20 @@ import { useScanCapture } from "./scanner/useScanCapture";
  */
 export default function FridgeScannerHero() {
   const { t } = useLanguage();
-  const { isScanning, fridgePhoto, resetScan } = useScan();
+  const { isScanning, fridgePhoto, resetScan, cameraRequested, setCameraRequested } = useScan();
   const { setScanMoreOpen } = useModalState();
   const choreo = useFridgeScanChoreography();
   const { scanStage, hasFood } = choreo;
   const manualAdd = useManualAdd();
-  const { camera, openCamera, pickFromGallery } = useScanCapture("fridge", choreo.beginInstantScan);
+  const { camera, cameraSession, openCamera, pickFromGallery } = useScanCapture("fridge", choreo.beginInstantScan);
+
+  // "Scan fridge" in the Meal Planner lands here.
+  useEffect(() => {
+    if (!cameraRequested) return;
+    setCameraRequested(false);
+    openCamera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraRequested]);
 
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const scanMoreButtonRef = useRef(null);
@@ -120,7 +128,7 @@ export default function FridgeScannerHero() {
         )}
       </View>
 
-      <ScanCameraModal {...camera} hint={t("scanner.pointAtFridge")} />
+      <ScanCameraModal key={cameraSession} {...camera} hint={t("scanner.pointAtFridge")} />
 
       <PhotoViewerModal
         open={photoViewerOpen}

@@ -67,7 +67,15 @@ export function ScanProvider({ children }) {
   // the render side falls back to the translated default/step text so
   // this never needs a value baked in before `t` exists.
   const [scanningLabel, setScanningLabel] = useState(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  // `session` counts the open requests and is the camera Modal's React key. If iOS dropped a presentation, the state here
+  // still said "open" and every later tap was a no-op, so the scan button looked dead until the app was restarted. A new
+  // session mounts a fresh native Modal on every tap, whatever happened to the previous one.
+  const [camera, setCamera] = useState({ open: false, session: 0 });
+  const setCameraOpen = useCallback((open) => setCamera((c) => (open ? { open: true, session: c.session + 1 } : { ...c, open: false })), []);
+  const { open: cameraOpen, session: cameraSession } = camera;
+  // Set by screens that want the fridge camera (the Meal Planner); FridgeScannerHero answers it through useScanCapture, so
+  // the free limit, the AI consent and the camera permission are all checked there and cannot be skipped.
+  const [cameraRequested, setCameraRequested] = useState(false);
   // Stores a permanent Paths.document URI (see persistPhotoToDevice), so a
   // restored URI still resolves to a real file after an app restart. Persisting
   // the photo along with the ingredients it produced (above) matters: a photo
@@ -129,7 +137,9 @@ export function ScanProvider({ children }) {
   // the pantryScanSessionIdRef comment further down for why these live
   // here instead of as PantryScannerHero component state.
   const [isPantryScanning, setIsPantryScanning] = useState(false);
-  const [pantryCameraOpen, setPantryCameraOpen] = useState(false);
+  const [pantryCamera, setPantryCamera] = useState({ open: false, session: 0 });
+  const setPantryCameraOpen = useCallback((open) => setPantryCamera((c) => (open ? { open: true, session: c.session + 1 } : { ...c, open: false })), []);
+  const { open: pantryCameraOpen, session: pantryCameraSession } = pantryCamera;
   const [pantryPhoto, setPantryPhoto] = useState(null);
 
   const [scanHistory, setScanHistory, scanHistoryHydrated] = usePersistedState(STORAGE_KEYS.scanHistory, {
@@ -472,14 +482,14 @@ export function ScanProvider({ children }) {
   const startScanMore = useCallback(() => {
     scanAppendModeRef.current = true;
     setCameraOpen(true);
-  }, []);
+  }, [setCameraOpen]);
 
   /** Pantry's own version — every pantry scan already merges/appends (see
    * mergePantryScanResults), so there's no separate "append mode" flag to
    * set here, just open the camera. */
   const startPantryScanMore = useCallback(() => {
     setPantryCameraOpen(true);
-  }, []);
+  }, [setPantryCameraOpen]);
 
   const resetScan = useCallback(() => {
     if (scanAwaitTimerRef.current) {
@@ -492,12 +502,13 @@ export function ScanProvider({ children }) {
     setIngredients([]);
     clearRecipes();
     setIsScanning(false);
+    setCameraOpen(false);
     scanSessionIdRef.current = 0;
     pendingDetectedRef.current = null;
     ingredientsCommittedRef.current = false;
     scanMetaRef.current = { photoUri: null, source: "camera" };
     setScanStartedAt(null);
-  }, [markScanDemo, setFridgePhoto, setIngredients, clearRecipes]);
+  }, [markScanDemo, setFridgePhoto, setIngredients, clearRecipes, setCameraOpen]);
 
   /**
    * Fire-and-forget, mirroring completeScan's fridge counterpart above:
@@ -621,10 +632,11 @@ export function ScanProvider({ children }) {
     }
     setPantryPhoto(null);
     setIsPantryScanning(false);
+    setPantryCameraOpen(false);
     pantryScanSessionIdRef.current = 0;
     pantryPendingDetectedRef.current = null;
     pantryIngredientsCommittedRef.current = false;
-  }, []);
+  }, [setPantryCameraOpen]);
 
   const value = useMemo(
     () => ({
@@ -634,7 +646,10 @@ export function ScanProvider({ children }) {
       scanningLabel,
       scanStartedAt,
       cameraOpen,
+      cameraSession,
       setCameraOpen,
+      cameraRequested,
+      setCameraRequested,
       fridgePhoto,
       hasScanned,
       completeScan,
@@ -648,6 +663,7 @@ export function ScanProvider({ children }) {
       deleteScan,
       isPantryScanning,
       pantryCameraOpen,
+      pantryCameraSession,
       setPantryCameraOpen,
       pantryPhoto,
       hasPantryScanned,
@@ -656,7 +672,7 @@ export function ScanProvider({ children }) {
       startPantryScanMore,
       resetPantryPhoto,
     }),
-    [isScanning, scanRevealActive, setScanRevealActive, scanningLabel, scanStartedAt, cameraOpen, setCameraOpen, fridgePhoto, hasScanned, completeScan, completeDemoScan, endScanChoreography, resetScan, prepareScanMore, startScanMore, scanHistory, restoreScan, deleteScan, isPantryScanning, pantryCameraOpen, setPantryCameraOpen, pantryPhoto, hasPantryScanned, completePantryScan, endPantryScanChoreography, startPantryScanMore, resetPantryPhoto]
+    [isScanning, scanRevealActive, setScanRevealActive, scanningLabel, scanStartedAt, cameraOpen, cameraSession, setCameraOpen, cameraRequested, fridgePhoto, hasScanned, completeScan, completeDemoScan, endScanChoreography, resetScan, prepareScanMore, startScanMore, scanHistory, restoreScan, deleteScan, isPantryScanning, pantryCameraOpen, pantryCameraSession, setPantryCameraOpen, pantryPhoto, hasPantryScanned, completePantryScan, endPantryScanChoreography, startPantryScanMore, resetPantryPhoto]
   );
 
   return <ScanContext.Provider value={value}>{children}</ScanContext.Provider>;

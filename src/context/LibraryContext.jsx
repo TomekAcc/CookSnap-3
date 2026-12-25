@@ -1,36 +1,37 @@
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import { RECIPES, FALLBACK_RECIPES } from "../data/recipes";
 import { STORAGE_KEYS } from "../storage/keys";
 import { arrayCodec } from "../storage/codecs";
 import { usePersistedState } from "../hooks/usePersistedState";
-import { enrichRecipes, safeStorageRead } from "../utils/recipeLists";
+import { enrichRecipes } from "../utils/recipeLists";
 
 const LibraryContext = createContext(null);
+const SEEDED_FAVORITE_ID = 1;
 
 /**
  * Saved recipes and favorites. `savedRecipes` carries the dish emoji badges; `savedRecipesRaw`
  * is the stored list, for code that must not depend on the badges.
  */
 export function LibraryProvider({ children }) {
-  // Favorites id list — dish #1 liked by default (🤍 → ❤️)
   const [favorites, setFavorites, favoritesHydrated] = usePersistedState(STORAGE_KEYS.favorites, {
-    initial: [1],
+    initial: [],
     codec: arrayCodec,
   });
-  // Seed Saved tab with recipe #1 so heart state matches favorites
   const [savedRecipes, setSavedRecipes, savedRecipesHydrated] = usePersistedState(STORAGE_KEYS.savedRecipes, {
-    initial: () =>
-      safeStorageRead(() => {
-        const first = (RECIPES || FALLBACK_RECIPES || []).find(
-          (r) => r && String(r.id) === "1"
-        );
-        return first ? enrichRecipes([first]) : [];
-      }, []),
+    initial: [],
     codec: arrayCodec,
   });
   // Both lists load in the same batched read; the translation-on-language-change
   // effects below wait for this before they start watching.
   const savedHydrated = favoritesHydrated && savedRecipesHydrated;
+
+  // Version 1.0 put a built-in recipe (#1) into everyone's favorites. Remove it from phones that already have it. That
+  // seed is recognisable: it stored the NUMBER 1, while a like made by a person stores the recipe's own id, a string.
+  useEffect(() => {
+    if (!savedHydrated || !favorites.some((id) => id === SEEDED_FAVORITE_ID)) return;
+    setFavorites((prev) => prev.filter((id) => id !== SEEDED_FAVORITE_ID));
+    setSavedRecipes((prev) => prev.filter((r) => String(r?.id) !== String(SEEDED_FAVORITE_ID)));
+  }, [savedHydrated, favorites, setFavorites, setSavedRecipes]);
 
   const toggleSaveRecipe = useCallback((recipe) => {
     if (!recipe || recipe.id == null) return;

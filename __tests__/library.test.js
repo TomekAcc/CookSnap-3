@@ -10,11 +10,29 @@ beforeEach(async () => {
 });
 
 describe("library (saved recipes + favorites)", () => {
-  it("starts with the seeded recipe #1 saved and liked", async () => {
+  it("starts empty: a new person has not liked anything yet", async () => {
     const { result } = await renderApp();
-    expect(result.current.lib.favorites).toEqual([1]);
-    expect(result.current.lib.savedRecipes.map((r) => String(r.id))).toEqual(["1"]);
-    expect(result.current.lib.savedCount).toBe(1);
+    expect(result.current.lib.favorites).toEqual([]);
+    expect(result.current.lib.savedRecipes).toEqual([]);
+    expect(result.current.lib.savedCount).toBe(0);
+  });
+
+  it("removes the recipe version 1.0 put there by itself, and keeps what the person saved", async () => {
+    await AsyncStorage.setItem("cooksnap:favorites:v1", JSON.stringify([1, "a"]));
+    await AsyncStorage.setItem("cooksnap:savedRecipes:v1", JSON.stringify([recipe("1"), recipe("a")]));
+    const { result } = await renderApp();
+    await waitFor(() => expect(result.current.lib.favorites).toEqual(["a"]));
+    expect(result.current.lib.savedRecipes.map((r) => r.id)).toEqual(["a"]);
+    await waitFor(async () => expect(JSON.parse(await AsyncStorage.getItem("cooksnap:favorites:v1"))).toEqual(["a"]));
+  });
+
+  it("keeps recipe #1 when the person liked it themselves (stored as a string id)", async () => {
+    await AsyncStorage.setItem("cooksnap:favorites:v1", JSON.stringify(["1"]));
+    await AsyncStorage.setItem("cooksnap:savedRecipes:v1", JSON.stringify([recipe("1")]));
+    const { result } = await renderApp();
+    await act(async () => {});
+    expect(result.current.lib.favorites).toEqual(["1"]);
+    expect(result.current.lib.savedRecipes.map((r) => r.id)).toEqual(["1"]);
   });
 
   it("toggleSaveRecipe saves, then removes, keeping favorites and the saved list in sync", async () => {
@@ -72,7 +90,7 @@ describe("library (saved recipes + favorites)", () => {
     const { result } = await renderApp();
     act(() => result.current.lib.toggleFavorite("x"));
     act(() => result.current.lib.toggleFavorite("y"));
-    expect(result.current.lib.savedCount).toBe(3); // [1, x, y] vs one saved recipe
+    expect(result.current.lib.savedCount).toBe(2); // [x, y] vs no saved recipe
   });
 
   it("persists across a restart", async () => {

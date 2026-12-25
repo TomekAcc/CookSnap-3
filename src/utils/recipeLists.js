@@ -2,20 +2,6 @@ import { FALLBACK_RECIPES } from "../data/recipes";
 import { stampRecipeEmojis } from "./imageUtils";
 import { log } from "./log";
 
-/**
- * Optional persisted state hydration hook-point.
- * Wrap any future AsyncStorage reads here so storage failures never red-screen.
- */
-export function safeStorageRead(reader, fallback) {
-  try {
-    const value = typeof reader === "function" ? reader() : fallback;
-    return value == null ? fallback : value;
-  } catch (err) {
-    log.warn("[CookSnap] storage read failed, using fallback:", err?.message);
-    return fallback;
-  }
-}
-
 /** Sync emoji + vectorType stamp for recipe cards. */
 export function enrichRecipes(rawRecipes) {
   try {
