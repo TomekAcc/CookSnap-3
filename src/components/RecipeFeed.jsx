@@ -6,7 +6,6 @@ import { useTheme } from "../context/ThemeContext";
 import { translateCount } from "../i18n";
 import RecipeCard from "./RecipeCard";
 import ProBanner from "./ProBanner";
-import EmptyStateSparkle from "./EmptyStateSparkle";
 import { ICON, SPACE } from "../theme/tokens";
 import { useEntitlements } from "../context/EntitlementsContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -82,7 +81,6 @@ export default function RecipeFeed({ onSelectRecipe } = {}) {
                 color={colors.danger || APPLE.red}
                 strokeWidth={2}
               />
-              <EmptyStateSparkle color={colors.danger || APPLE.red} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
               {t("recipeFeed.errorTitle")}

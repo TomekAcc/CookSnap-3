@@ -169,6 +169,59 @@ export async function generateContent({ apiKey, model, body, timeoutMs }) {
   }
 }
 
+/**
+ * Tries `models` in order without waiting out a stuck one: the next model starts as soon as the previous one has
+ * failed, or after `headStartMs` if it simply has not answered yet, and the first usable answer wins. A request
+ * that was merely slow (a weak phone signal) can therefore still win instead of being thrown away and re-sent.
+ *
+ * `attempt(model)` resolves to { value } when the answer is usable or { empty: true } when the model answered
+ * "nothing here", and throws on failure. Resolves to { value }, or { empty: true } when nobody found anything and
+ * at least one model said so; rejects with the last error when every model failed.
+ */
+export function firstUsableAnswer(models, attempt, headStartMs) {
+  return new Promise((resolve, reject) => {
+    let next = 0;
+    let running = 0;
+    let settled = false;
+    let sawEmpty = false;
+    let lastError = null;
+    let timer = null;
+
+    const finish = (settle, result) => {
+      settled = true;
+      clearTimeout(timer);
+      settle(result);
+    };
+    const run = async (model) => {
+      let answer = null;
+      try {
+        answer = await attempt(model);
+      } catch (err) {
+        lastError = err;
+      }
+      running -= 1;
+      if (settled) return;
+      if (answer && !answer.empty) {
+        finish(resolve, answer);
+        return;
+      }
+      if (answer) sawEmpty = true;
+      if (next < models.length) startNext();
+      else if (running === 0 && sawEmpty) finish(resolve, { empty: true });
+      else if (running === 0) finish(reject, lastError);
+    };
+    const startNext = () => {
+      clearTimeout(timer);
+      const model = models[next];
+      next += 1;
+      running += 1;
+      if (next < models.length) timer = setTimeout(startNext, headStartMs);
+      run(model);
+    };
+    startNext();
+  });
+}
+
 // The last few model requests (when, which model, how big, how long, how it ended), newest first. Only kept in
 // memory; Settings > Testing shows it so a slow or stuck scan on a phone can be diagnosed from a screenshot.
 const requestLog = [];

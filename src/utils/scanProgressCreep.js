@@ -92,9 +92,10 @@ export function startScanProgress(
  *   clock predicts (`from`) can be ahead of the bar; starting there made the bar leap forward in one frame. So the
  *   native position is asked for (stopAnimation's callback) and `from`/the JS value are only the fallback, for
  *   environments that never answer (tests) or answer too late (NATIVE_POSITION_WAIT_MS).
- * - It continues at the bar's own pace (`speed`, bar-lengths per second): the first moment of the fill moves as
- *   fast as the bar was moving, and the fill peaks at about 1.4x that, within 0.5s to 2.2s. (A bar creeping at
- *   0.03/s used to be dragged to full at 5-10 times that, and even at 2x it read as a rush.)
+ * - It starts at the bar's own pace (`speed`, bar-lengths per second) and speeds up from there. How long it may
+ *   take depends on how much is left (0.4s plus 1.4s per whole bar, so about 0.65s from 82%): the result is already
+ *   in hand, so every moment here is added waiting. Pacing it by `speed` alone made nearly every scan end with an
+ *   extra 2.2s, because the bar is always slow by the time the result lands.
  *
  * The caller must stop its own driver first: anything that keeps calling setValue on the same Animated.Value
  * cancels the fill. Returns a cancel function; `onDone` is not called after it.
@@ -120,7 +121,7 @@ export function finishProgress(anim, onDone, { useNativeDriver = true, from, spe
     let duration = 900;
     let startSlope = 0.5; // the curve's initial speed as a fraction of its average speed
     if (speed > 0) {
-      duration = Math.min(2200, Math.max(500, (remaining / (1.4 * speed)) * 1000));
+      duration = Math.min(400 + 1400 * remaining, Math.max(500, (remaining / (1.4 * speed)) * 1000));
       const average = remaining / (duration / 1000);
       startSlope = Math.min(1, Math.max(0.2, speed / average));
     }

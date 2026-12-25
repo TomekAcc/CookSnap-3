@@ -6,6 +6,7 @@ import {
   VISION_MODELS,
   EDITOR_MODEL,
   buildGenerationConfig,
+  firstUsableAnswer,
   generateContent,
   parseModelJson,
   recordStep,
@@ -16,6 +17,12 @@ import {
 // scan — a bare fetch() has no built-in timeout and will otherwise wait on
 // the OS-level default (can be 60s+), multiplied by every candidate tried.
 const REQUEST_TIMEOUT_MS = 10000;
+
+// Photo scans: a normal answer takes about 2 s. If the first model is still silent after the head start, the second
+// one is asked as well and the first usable answer wins (see firstUsableAnswer). That is why a photo request may run
+// longer than REQUEST_TIMEOUT_MS: a stuck one no longer blocks anything, and a slow upload gets the time to finish.
+export const SCAN_HEAD_START_MS = 5000;
+export const SCAN_REQUEST_TIMEOUT_MS = 15000;
 
 // expo-image-manipulator has no built-in timeout either — on some devices
 // it can stall on a large/odd-format capture and never resolve or reject,
@@ -298,125 +305,115 @@ Return ONLY a JSON array of {"name","icon"} objects.
   // VISION_MODELS is deliberately short (the best model plus one fast
   // fallback): every extra candidate is pure downside for speed, another full
   // timeout window before falling through.
-  let lastError = null;
-  // True once a model has answered "nothing here". One empty answer is not trusted on its own: a model can
-  // return [] for a photo that plainly shows food (a user's first upload came back empty, the second found
-  // everything), so the next candidate gets a go before the scan reports an empty fridge.
-  let sawEmptyAnswer = false;
+  // One empty answer is not trusted on its own: a model can return [] for a photo that plainly shows food (a user's
+  // first upload came back empty, the second found everything), so the other model gets a go before the scan
+  // reports an empty fridge.
+  const askModel = async (modelName) => {
+    log.debug(
+      `[CookSnap Vision] Requesting deterministic ${multi ? "multi-photo" : "5-zone"} deep scan (${base64Array.length} image(s)) from ${modelName}...`
+    );
 
-  for (const modelName of VISION_MODELS) {
-    try {
-      log.debug(
-        `[CookSnap Vision] Requesting deterministic ${multi ? "multi-photo" : "5-zone"} deep scan (${base64Array.length} image(s)) from ${modelName}...`
+    const result = await generateContent({
+      apiKey,
+      model: modelName,
+      body: buildPayloadFor(modelName),
+      timeoutMs: SCAN_REQUEST_TIMEOUT_MS,
+    });
+
+    // Rate-limited: a fresh model is faster than waiting out this one's cooldown.
+    if (result.status === 429) {
+      log.warn(`[CookSnap Vision] ${modelName} rate-limited (429), trying next model...`);
+      throw new Error(`Gemini API Error 429: rate limited`);
+    }
+
+    if (!result.ok) {
+      log.warn(
+        `[CookSnap Vision] Endpoint ${modelName} returned status ${result.status}:`,
+        result.errorText.slice(0, 280)
       );
+      throw new Error(
+        `Gemini API Error ${result.status}: ${result.errorText.slice(0, 200)}`
+      );
+    }
 
-      const result = await generateContent({
-        apiKey,
-        model: modelName,
-        body: buildPayloadFor(modelName),
-        timeoutMs: REQUEST_TIMEOUT_MS,
-      });
+    const rawText = result.text;
 
-      // On rate-limit, move straight to the next candidate model instead of
-      // waiting out this one's cooldown (previously up to 35s) — with a
-      // short, bounded candidate list, a fresh model is faster than waiting.
-      if (result.status === 429) {
-        log.warn(`[CookSnap Vision] ${modelName} rate-limited (429), trying next model...`);
-        lastError = new Error(`Gemini API Error 429: rate limited`);
-        continue;
-      }
+    log.debug(`[CookSnap Vision] Raw response from ${modelName}:`, rawText);
 
-      if (!result.ok) {
-        log.warn(
-          `[CookSnap Vision] Endpoint ${modelName} returned status ${result.status}:`,
-          result.errorText.slice(0, 280)
-        );
-        lastError = new Error(
-          `Gemini API Error ${result.status}: ${result.errorText.slice(0, 200)}`
-        );
-        continue;
-      }
+    const jsonMatch = rawText.match(/\[\s*\{[\s\S]*\}\s*\]/);
+    const jsonString = jsonMatch
+      ? jsonMatch[0]
+      : rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
 
-      const rawText = result.text;
+    if (!jsonString) {
+      throw new Error(`Empty vision response from ${modelName}`);
+    }
 
-      log.debug(`[CookSnap Vision] Raw response from ${modelName}:`, rawText);
+    if (jsonString === "[]") {
+      log.debug(`[CookSnap Vision] ${modelName} returned empty food list.`);
+      return { empty: true };
+    }
 
-      const jsonMatch = rawText.match(/\[\s*\{[\s\S]*\}\s*\]/);
-      const jsonString = jsonMatch
-        ? jsonMatch[0]
-        : rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const items = JSON.parse(jsonString);
 
-      if (!jsonString) {
-        lastError = new Error(`Empty vision response from ${modelName}`);
-        continue;
-      }
-
-      if (jsonString === "[]") {
-        log.debug(`[CookSnap Vision] ${modelName} returned empty food list.`);
-        sawEmptyAnswer = true;
-        continue;
-      }
-
-      const items = JSON.parse(jsonString);
-
-      if (Array.isArray(items)) {
-        const normalized = items
-          .filter(
-            (item) =>
-              item &&
-              typeof item.name === "string" &&
-              item.name.trim() &&
-              !isMetaIngredientName(item.name)
-          )
-          .map((item, idx) => {
-            const name = item.name.trim();
-            // Prefer Gemini's own per-item icon (language-independent —
-            // see MASTER_VISION_SYSTEM_PROMPT) over the local English-
-            // keyword guesser, which can't match a name that's now in the
-            // user's selected language and was silently discarding the
-            // AI's real icon on every scan.
-            const icon = foodEmojiOrFallback(item.icon, name) || getIngredientStyle(name).emoji || "🛒";
-            return {
-              id: (Date.now() + idx).toString(),
-              name,
-              icon,
-              emoji: icon,
-            };
-          });
-
-        const seen = new Set();
-        const unique = normalized.filter((item) => {
-          const key = item.name.toLowerCase();
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
+    if (Array.isArray(items)) {
+      const normalized = items
+        .filter(
+          (item) =>
+            item &&
+            typeof item.name === "string" &&
+            item.name.trim() &&
+            !isMetaIngredientName(item.name)
+        )
+        .map((item, idx) => {
+          const name = item.name.trim();
+          // Prefer Gemini's own per-item icon (language-independent —
+          // see MASTER_VISION_SYSTEM_PROMPT) over the local English-
+          // keyword guesser, which can't match a name that's now in the
+          // user's selected language and was silently discarding the
+          // AI's real icon on every scan.
+          const icon = foodEmojiOrFallback(item.icon, name) || getIngredientStyle(name).emoji || "🛒";
+          return {
+            id: (Date.now() + idx).toString(),
+            name,
+            icon,
+            emoji: icon,
+          };
         });
 
-        if (unique.length === 0) {
-          log.debug(`[CookSnap Vision] ${modelName} found no usable items.`);
-          sawEmptyAnswer = true;
-          continue;
-        }
+      const seen = new Set();
+      const unique = normalized.filter((item) => {
+        const key = item.name.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
 
-        log.debug(
-          `[CookSnap Vision] SUCCESS! Master scan detected ${unique.length} items:`,
-          unique
-        );
-        return unique;
+      if (unique.length === 0) {
+        log.debug(`[CookSnap Vision] ${modelName} found no usable items.`);
+        return { empty: true };
       }
-    } catch (err) {
-      log.warn(`[CookSnap Vision] Error with ${modelName}:`, err?.message);
-      lastError = err;
+
+      log.debug(
+        `[CookSnap Vision] SUCCESS! Master scan detected ${unique.length} items:`,
+        unique
+      );
+      return { value: unique };
     }
-  }
+    throw new Error(`Unexpected vision response from ${modelName}`);
+  };
 
-  // Every candidate that answered said "nothing here" (any that failed outright don't change that).
-  if (sawEmptyAnswer) return [];
-
-  throw (
-    lastError ||
-    new Error("Master Vision scan failed to recognize food items.")
+  const answer = await firstUsableAnswer(
+    VISION_MODELS,
+    (modelName) =>
+      askModel(modelName).catch((err) => {
+        log.warn(`[CookSnap Vision] Error with ${modelName}:`, err?.message);
+        throw err;
+      }),
+    SCAN_HEAD_START_MS
   );
+  // Every candidate that answered said "nothing here" (any that failed outright don't change that).
+  return answer.empty ? [] : answer.value;
 }
 
 /** @deprecated Always returns [] — never invent fridge ingredients. */
@@ -818,59 +815,57 @@ export async function analyzePantryImage(
     };
   }
 
-  for (const endpointName of VISION_MODELS) {
-    try {
-      log.debug(`[CookSnap Vision] Pantry attempt: ${endpointName}`);
-      const result = await generateContent({
-        apiKey,
-        model: endpointName,
-        body: buildPantryPayloadFor(endpointName),
-        timeoutMs: REQUEST_TIMEOUT_MS,
-      });
+  const askModel = async (endpointName) => {
+    log.debug(`[CookSnap Vision] Pantry attempt: ${endpointName}`);
+    const result = await generateContent({
+      apiKey,
+      model: endpointName,
+      body: buildPantryPayloadFor(endpointName),
+      timeoutMs: SCAN_REQUEST_TIMEOUT_MS,
+    });
 
-      if (!result.ok) {
-        log.warn(
-          `[CookSnap Vision] Pantry ${endpointName} failed (${result.status}):`,
-          result.errorText.slice(0, 280)
-        );
-        continue;
-      }
-
-      let items;
-      try {
-        items = parseModelJson(result.text || "[]");
-      } catch {
-        continue;
-      }
-
-      // Confirmed real failure, reported directly by a user: scanned a
-      // photo with no pantry items in it at all, and the app confidently
-      // reported "4 items found" — Olive Oil, Sea Salt, Dried Oregano, All-
-      // Purpose Flour, every single time, regardless of what the photo
-      // actually showed. Root cause: `items.length > 0` below used to be
-      // required before this branch would return anything, so a genuinely
-      // empty (and correct) `[]` from the model — "there's no food here" —
-      // fell through exactly like a real failure and landed on
-      // getFallbackPantryItems()'s hardcoded 4-item list at the bottom of
-      // this function. Verified live: analyzeFridgeImage already handles
-      // this correctly (an empty model response returns [] immediately,
-      // see `jsonString === "[]"` above in this file) — this was purely a
-      // pantry-side gap, not a model problem. An empty array is now a
-      // valid, final answer, exactly like the fridge path.
-      if (Array.isArray(items)) {
-        if (items.length === 0) {
-          log.debug(`[CookSnap Vision] Pantry ${endpointName} returned empty pantry list.`);
-          return [];
-        }
-        const normalized = normalizePantryItems(items);
-        log.debug(
-          `[CookSnap Vision] Pantry SUCCESS — ${normalized.length} staples via ${endpointName}`
-        );
-        return normalized;
-      }
-    } catch (err) {
-      log.warn(`[CookSnap Vision] Pantry failed:`, err?.message);
+    if (!result.ok) {
+      log.warn(
+        `[CookSnap Vision] Pantry ${endpointName} failed (${result.status}):`,
+        result.errorText.slice(0, 280)
+      );
+      throw new Error(`Gemini API Error ${result.status}`);
     }
+
+    const items = parseModelJson(result.text || "[]");
+
+    // Confirmed real failure, reported directly by a user: scanned a
+    // photo with no pantry items in it at all, and the app confidently
+    // reported "4 items found" — Olive Oil, Sea Salt, Dried Oregano, All-
+    // Purpose Flour, every single time, regardless of what the photo
+    // actually showed. Root cause: `items.length > 0` below used to be
+    // required before this branch would return anything, so a genuinely
+    // empty (and correct) `[]` from the model — "there's no food here" —
+    // fell through exactly like a real failure and landed on
+    // getFallbackPantryItems()'s hardcoded 4-item list at the bottom of
+    // this function. Verified live: analyzeFridgeImage already handles
+    // this correctly (an empty model response returns [] immediately,
+    // see `jsonString === "[]"` above in this file) — this was purely a
+    // pantry-side gap, not a model problem. An empty array is now a
+    // valid, final answer, exactly like the fridge path.
+    if (Array.isArray(items)) {
+      if (items.length === 0) {
+        log.debug(`[CookSnap Vision] Pantry ${endpointName} returned empty pantry list.`);
+        return { value: [] };
+      }
+      const normalized = normalizePantryItems(items);
+      log.debug(
+        `[CookSnap Vision] Pantry SUCCESS — ${normalized.length} staples via ${endpointName}`
+      );
+      return { value: normalized };
+    }
+    throw new Error(`Unexpected pantry response from ${endpointName}`);
+  };
+
+  try {
+    return (await firstUsableAnswer(VISION_MODELS, askModel, SCAN_HEAD_START_MS)).value;
+  } catch (err) {
+    log.warn("[CookSnap Vision] Pantry failed:", err?.message);
   }
 
   return getFallbackPantryItems();

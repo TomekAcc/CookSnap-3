@@ -3,7 +3,6 @@ import React, { memo, useCallback, useMemo, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heart } from "../icons";
-import EmptyStateSparkle from "../components/EmptyStateSparkle";
 import Header from "../components/Header";
 import { useModalState } from "../context/ModalContext";
 import { useTheme } from "../context/ThemeContext";
@@ -149,7 +148,6 @@ export default function SavedScreen() {
                 color={colors.textTertiary || APPLE.tertiary}
                 strokeWidth={2}
               />
-              <EmptyStateSparkle color={colors.danger || APPLE.red} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
               {t("saved.emptyTitle")}

@@ -4,7 +4,6 @@ import { History, ChevronRight, Camera, Image as ImageIcon, Sparkles } from "../
 import { useModalState } from "../context/ModalContext";
 import { useTheme } from "../context/ThemeContext";
 import StandardSmoothModal from "./StandardSmoothModal";
-import EmptyStateSparkle from "./EmptyStateSparkle";
 import SwipeToDeleteRow from "./SwipeToDeleteRow";
 import { translateCount } from "../i18n";
 import { useLanguage } from "../context/LanguageContext";
@@ -90,7 +89,6 @@ export default function ScanHistoryModal() {
             ]}
           >
             <History size={28} color={colors.accentGreen || EMERALD[500]} />
-            <EmptyStateSparkle color={colors.accentGreen || EMERALD[500]} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
             {t("scanHistory.emptyTitle")}

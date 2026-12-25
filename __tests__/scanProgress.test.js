@@ -40,17 +40,18 @@ describe("finishProgress", () => {
     expect(anim.__getValue()).toBeCloseTo(0.4, 5);
   });
 
-  it("peaks at about 1.4x the bar's pace, within 0.5s to 2.2s", () => {
+  it("takes at most 0.4s plus 1.4s per whole bar that is left", () => {
     const spy = jest.spyOn(Animated, "timing");
     const run = (from, speed) => {
       finishProgress(silent(from), () => {}, { useNativeDriver: false, from, speed });
       settle();
       return spy.mock.calls[spy.mock.calls.length - 1][1].duration;
     };
-    expect(run(0.5, 0.25)).toBe(1429); // 0.5 left at 1.4 x 0.25/s
-    expect(run(0.93, 0.03)).toBe(1667); // a creeping bar: long and gentle, not a rush
+    expect(run(0.5, 0.5)).toBe(714); // 0.5 left at 1.4 x 0.5/s
+    expect(run(0.82, 0.036)).toBe(652); // the usual case: the result lands when the bar is slow, at 82%
+    expect(run(0.93, 0.03)).toBe(498); // nearly full: done in half a second
     expect(run(0.9, 1)).toBe(500); // already fast: not shorter than 0.5s
-    expect(run(0.2, 0.05)).toBe(2200); // far from done and slow: capped at 2.2s
+    expect(run(0.2, 0.05)).toBe(1520); // a very early result: longer, so it does not leap
   });
 
   it("has a fixed pace when the bar's speed is unknown", () => {
