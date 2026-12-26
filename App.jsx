@@ -5,11 +5,12 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 // One file per weight: the package root re-exports all 14 weights/italics
 // (~1.3 MB of .ttf in the bundle) and Metro cannot tree-shake it.
-import { PlusJakartaSans_400Regular } from "@expo-google-fonts/plus-jakarta-sans/400Regular";
-import { PlusJakartaSans_500Medium } from "@expo-google-fonts/plus-jakarta-sans/500Medium";
-import { PlusJakartaSans_600SemiBold } from "@expo-google-fonts/plus-jakarta-sans/600SemiBold";
-import { PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans/700Bold";
-import { PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans/800ExtraBold";
+// Our own copies: the originals join "fi" into one glyph without the dot (see scripts/build-fonts.py).
+import PlusJakartaSans_400Regular from "./assets/fonts/PlusJakartaSans_400Regular.ttf";
+import PlusJakartaSans_500Medium from "./assets/fonts/PlusJakartaSans_500Medium.ttf";
+import PlusJakartaSans_600SemiBold from "./assets/fonts/PlusJakartaSans_600SemiBold.ttf";
+import PlusJakartaSans_700Bold from "./assets/fonts/PlusJakartaSans_700Bold.ttf";
+import PlusJakartaSans_800ExtraBold from "./assets/fonts/PlusJakartaSans_800ExtraBold.ttf";
 import { installGlobalFont } from "./src/utils/globalFont";
 import { AppProviders } from "./src/context/AppProviders";
 import { ModalProvider, useModalState } from "./src/context/ModalContext";
